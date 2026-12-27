@@ -34,6 +34,14 @@ CREATE TABLE IF NOT EXISTS login_attempts (
     success INTEGER
 );
 
+-- Signed-in browsers. Deleting a row signs that browser out.
+CREATE TABLE IF NOT EXISTS sessions (
+    token_hash TEXT PRIMARY KEY,
+    user_id INTEGER NOT NULL,
+    created_at TEXT NOT NULL,
+    last_seen TEXT NOT NULL
+);
+
 -- Generic counter for rate limits (signup emails, password reset emails, ...)
 CREATE TABLE IF NOT EXISTS rate_events (
     action TEXT NOT NULL,
@@ -42,6 +50,7 @@ CREATE TABLE IF NOT EXISTS rate_events (
 );
 
 CREATE INDEX IF NOT EXISTS idx_rate_events_lookup ON rate_events(action, key, timestamp);
+CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);
 CREATE INDEX IF NOT EXISTS idx_login_attempts_ts ON login_attempts(timestamp);
 CREATE INDEX IF NOT EXISTS idx_login_attempts_email ON login_attempts(email, timestamp);
 CREATE INDEX IF NOT EXISTS idx_transactions_user_ts ON transactions(user_id, timestamp);

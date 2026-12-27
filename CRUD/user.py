@@ -7,7 +7,8 @@ from dotenv import load_dotenv
 from db import get_db
 from utils.utils import get_client_ip
 from emails import send_delete_account_email, send_reset_password_email, send_verification_email, send_account_exists_email
-from utils.utils import is_rate_limited, record_login_attempt, handle_delete_confirmation, hit_rate_limit, is_delete_token_valid
+from utils.utils import is_rate_limited, record_login_attempt, handle_delete_confirmation, hit_rate_limit, is_over_limit, is_delete_token_valid
+from sessions import start_session, is_session_active, end_session, end_other_sessions
 from tokens import is_token_expired, hash_token, password_fingerprint
 
 load_dotenv()
@@ -17,6 +18,11 @@ BCRYPT_ROUNDS = int(os.getenv("BCRYPT_ROUNDS", "12"))
 
 def hash_password(password):
     return bcrypt.hashpw(password.encode('utf-8'), bcrypt.gensalt(rounds=BCRYPT_ROUNDS))
+
+
+def check_password(password, password_hash):
+    # bcrypt only reads the first 72 bytes. Cut explicitly so older, longer passwords keep working.
+    return bcrypt.checkpw(password.encode('utf-8')[:72], password_hash)
 
 
 # Keeps login timing the same for unknown emails.
@@ -29,11 +35,14 @@ def drop_stale_sessions():
     if request.endpoint == 'static' or 'email' not in session:
         return
     cur = get_db().cursor()
-    cur.execute("SELECT password FROM users WHERE email = ?", (session['email'],))
+    cur.execute("SELECT password, id FROM users WHERE email = ?", (session['email'],))
     row = cur.fetchone()
     cur.close()
-    if row is None or session.get('pwv') != password_fingerprint(row[0]):
+    if (row is None or session.get('pwv') != password_fingerprint(row[0])
+            or not is_session_active(session.get('sid'), row[1])):
         session.clear()
+        if request.accept_mimetypes.best == 'application/json':
+            return {'error': 'You were signed out to keep your data safe. Log in again to save this entry.'}, 401
         # Send the user to log in again, instead of letting the request continue
         # without a session (a form POST would fail with "CSRF token missing").
         return redirect(url_for('login'))
@@ -121,19 +130,19 @@ def login():
             return render_template('login.html', error="Invalid email or password")
         
         cur = get_db().cursor()
-        cur.execute("SELECT password, is_verified FROM users WHERE email = ?", (email,))
+        cur.execute("SELECT password, is_verified, id FROM users WHERE email = ?", (email,))
         user = cur.fetchone()
         cur.close()
 
         if not user:
-            bcrypt.checkpw(password.encode('utf-8'), DUMMY_PASSWORD_HASH)
+            check_password(password, DUMMY_PASSWORD_HASH)
             app.logger.warning(f'Failed login attempt - User not found or wrong password. Email: {email}')
             record_login_attempt(email, ip, success=False)
             return render_template('login.html', error="Invalid email or password")
 
-        hashed_pw, is_verified = user
+        hashed_pw, is_verified, user_id = user
 
-        if not bcrypt.checkpw(password.encode('utf-8'), hashed_pw):
+        if not check_password(password, hashed_pw):
             app.logger.warning(f'Failed login attempt - Wrong password. Email: {email}')
             record_login_attempt(email, ip, success=False)
             return render_template('login.html', error="Invalid email or password")
@@ -146,7 +155,7 @@ def login():
         session.clear()
         session['email'] = email
         session['pwv'] = password_fingerprint(hashed_pw)
-        session.permanent = True
+        session['sid'] = start_session(user_id)
 
         record_login_attempt(email, ip, success=True)
 
@@ -158,6 +167,7 @@ def login():
 @app.route('/logout')
 def logout():
     email = session.get('email')
+    end_session(session.get('sid'))
     session.clear()
     if email:
         app.logger.info(f'{email} -- logged out')
@@ -187,7 +197,7 @@ def verify():
         cur.close()
         return render_template("verification_email.html", token=token)
 
-    if not bcrypt.checkpw(request.form.get('password', '').encode('utf-8'), password_hash):
+    if not check_password(request.form.get('password', ''), password_hash):
         cur.close()
         return render_template("verification_email.html", token=token,
                                error="That's not the password this account was created with. "
@@ -208,7 +218,7 @@ def change_password():
     email = session['email']
     db = get_db()
     cur = db.cursor()
-    cur.execute("SELECT password FROM users WHERE email = ?", (email,))
+    cur.execute("SELECT password, id FROM users WHERE email = ?", (email,))
     user = cur.fetchone()
     if not user:
         return redirect(url_for('login'))
@@ -218,7 +228,13 @@ def change_password():
         new_password = request.form['new_password']
         confirm_password = request.form['confirm_password']
 
-        if not bcrypt.checkpw(current_password.encode('utf-8'), user[0]):
+        limit = dict(action="change_password", key=str(user[1]), limit=5, window_seconds=900)
+        if is_over_limit(**limit):
+            app.logger.warning(f"Rate limit: too many wrong current passwords for {email}")
+            return render_template('change_password.html', error="Too many wrong passwords. Try again in 15 minutes."), 429
+
+        if not check_password(current_password, user[0]):
+            hit_rate_limit(**limit)
             return render_template('change_password.html', error="Current password is incorrect")
 
         if new_password != confirm_password:
@@ -235,6 +251,7 @@ def change_password():
         cur.close()
         # Keep this browser logged in; every other session is logged out.
         session['pwv'] = password_fingerprint(new_hash)
+        end_other_sessions(user[1], session.get('sid'))
 
         app.logger.info(f"{email} -- changed password")
         return render_template('change_password.html', success="Password changed successfully")
