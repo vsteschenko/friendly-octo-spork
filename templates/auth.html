@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block body_class %}auth{% endblock %}
+{% block body %}
+<main>
+  <a class="logo" href="{{ url_for('index') }}">Ledger</a>
+  <div class="deck"><div class="card white">{% block card %}{% endblock %}</div></div>
+</main>
+{% endblock %}

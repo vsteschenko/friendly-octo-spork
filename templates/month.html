@@ -1,0 +1,22 @@
+{% set tab = 'month' %}{% set day = first %}{% set add_date = first %}{% set editable = true %}
+{% extends "app.html" %}
+{% block title %}{{ first.strftime('%B %Y') }} · Ledger{% endblock %}
+{% block main %}
+<div class="period">
+  <a class="icon" href="{{ url_for('index', year=previous.year, month=previous.month) }}" aria-label="Previous month">{{ ui.icon('left') }}</a>
+  <span>{{ first.strftime('%B %Y') }}</span>
+  <a class="icon" href="{{ url_for('index', year=next.year, month=next.month) }}" aria-label="Next month">{{ ui.icon('right') }}</a>
+</div>
+{{ ui.totals('Spent in ' ~ first.strftime('%B'), spent, income) }}
+{% if cards %}
+<div class="cards" id="cards">
+  {% for card in cards %}
+  <section class="card {{ card.category|category_class(card.type) }}">
+    <h2><button type="button" data-open aria-expanded="false"><span>{{ card.category|category_label(card.type) }}</span><span class="sum">{{ '+' if card.type == 'income' }}{{ card.total|money }}</span></button></h2>
+    <div class="inside"><ul>{% for e in card.entries %}{{ ui.entry(e) }}{% endfor %}</ul>
+    {% if card.entries|length > 5 %}<button type="button" class="more" data-more>Show all {{ card.entries|length }}</button>{% endif %}</div>
+  </section>
+  {% endfor %}
+</div>
+{% else %}<p class="empty">Nothing recorded in {{ first.strftime('%B') }} yet.</p>{% endif %}
+{% endblock %}

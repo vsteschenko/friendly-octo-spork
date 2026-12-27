@@ -1,38 +1,25 @@
-<!DOCTYPE html>
-<html>
-<head>
-    <title>Delete Account</title>
-    <link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
-</head>
-<body>
-    <h1>Delete Your Account</h1>
-    {% if success %}
-        <div style="color: green; margin: 10px 0;">{{ success }}</div>
-    {% elif error %}
-        <div style="color: red; margin: 10px 0;">{{ error }}</div>
-    {% elif confirm_token %}
-        <p><strong>Last step.</strong> Clicking the button below permanently deletes your account and all your transactions. This cannot be undone.</p>
-        <form method="POST" action="{{ url_for('delete_account') }}">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <input type="hidden" name="token" value="{{ confirm_token }}">
-            <button type="submit">Permanently delete my account</button>
-        </form>
-        <p><a href="{{ url_for('index') }}">Cancel, keep my account</a></p>
-    {% else %}
-        <p>This action is irreversible. Deleting your account will permanently remove:</p>
-        <ul>
-            <li>All your transaction data</li>
-            <li>Your account information</li>
-            <li>All associated records</li>
-        </ul>
-        <p>To confirm deletion, please enter your email address below. A confirmation link will be sent to your inbox.</p>
-        
-        <form method="POST" action="{{ url_for('delete_account') }}">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <label for="email">Confirm your email address:</label>
-            <input type="email" id="email" name="email" required placeholder="Enter your email to confirm">
-            <button type="submit">Confirm</button>
-        </form>
-    {% endif %}
-</body>
-</html>
+{% extends "auth.html" %}
+{% from "fields.html" import field %}
+{% block title %}Delete account · Ledger{% endblock %}
+{% block card %}
+<h1>Delete your account</h1>
+{% if success %}<p class="note" role="status">{{ success }}</p>
+{% elif confirm_token %}
+<p><b>Last step.</b> This permanently deletes your account and all your entries. It cannot be undone.</p>
+<form method="post" action="{{ url_for('delete_account') }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="token" value="{{ confirm_token }}">
+  <button class="btn danger">Delete my account for good</button>
+</form>
+<p class="links"><a href="{{ url_for('index') }}">Cancel, keep my account</a></p>
+{% else %}
+<p>This removes your account and every entry in it, and cannot be undone. Type your email and we will send you a link to confirm.</p>
+<form method="post" action="{{ url_for('delete_account') }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  {{ field('Your email', 'email', 'email', 'off') }}
+  {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+  <button class="btn danger">Email me the link</button>
+</form>
+<p class="links"><a href="{{ url_for('index') }}">Cancel, keep my account</a></p>
+{% endif %}
+{% endblock %}

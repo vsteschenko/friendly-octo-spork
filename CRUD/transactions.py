@@ -1,7 +1,7 @@
 from flask import request, render_template, session, redirect, url_for, jsonify
 from app import app
 from utils.utils import get_user_id
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from calendar import monthrange
 from db import get_db
 from utils.categories import category_name, income_category_name
@@ -22,6 +22,65 @@ def date_args(source, need_day=True, need_month=True):
         return None
     return year, month, day
 
+def viewed_date():
+    """The date in the URL. Junk or missing parts fall back to today."""
+    today = date.today()
+    year = request.args.get('year', default=today.year, type=int)
+    month = request.args.get('month', default=today.month, type=int)
+    day = request.args.get('day', default=today.day, type=int)
+    if not 1900 <= year <= 2200:
+        year = today.year
+    if not 1 <= month <= 12:
+        month = today.month
+    return date(year, month, min(max(day, 1), monthrange(year, month)[1]))
+
+
+def as_entries(rows):
+    """Rows of (id, type, category, amount, timestamp, place, comment) as dicts for the templates."""
+    return [{
+        'id': row[0], 'type': row[1], 'category': row[2], 'amount': abs(row[3] or 0),
+        'when': datetime.fromisoformat(row[4]),
+        'place': row[5] or '', 'comment': row[6] or '',
+    } for row in rows]
+
+
+def load_entries(user_id, first, last):
+    cur = get_db().cursor()
+    cur.execute("""
+        SELECT id, type, category, amount, timestamp, place, comment
+        FROM transactions
+        WHERE user_id = ? AND timestamp BETWEEN ? AND ?
+        ORDER BY timestamp DESC, id DESC
+        """, (user_id, f"{first} 00:00:00", f"{last} 23:59:59"))
+    rows = cur.fetchall()
+    cur.close()
+    return as_entries(rows)
+
+
+def total(entries, tx_type):
+    return sum(e['amount'] for e in entries if e['type'] == tx_type)
+
+
+def category_cards(entries, tx_type):
+    """Group entries by category, biggest total first."""
+    groups = {}
+    for entry in entries:
+        if entry['type'] == tx_type:
+            groups.setdefault(entry['category'], []).append(entry)
+    cards = [{'category': category, 'type': tx_type, 'entries': items, 'total': total(items, tx_type)}
+             for category, items in groups.items()]
+    return sorted(cards, key=lambda card: card['total'], reverse=True)
+
+
+def month_page(user_id, viewed):
+    first = viewed.replace(day=1)
+    last = first.replace(day=monthrange(first.year, first.month)[1])
+    entries = load_entries(user_id, first, last)
+    return render_template('month.html', first=first, previous=first - timedelta(days=1), next=last + timedelta(days=1),
+                           spent=total(entries, 'expense'), income=total(entries, 'income'),
+                           cards=category_cards(entries, 'expense') + category_cards(entries, 'income'))
+
+
 @app.route('/', methods=['GET', 'POST'])
 def index():
     if 'email' in session:
@@ -29,7 +88,9 @@ def index():
         user_id = get_user_id(email)
 
         today = datetime.now()
-        username = email.split("@")[0]
+        if request.method == 'GET' and 'day' not in request.args:
+            return month_page(user_id, viewed_date())
+
         # type=int falls back to the default instead of crashing on junk input
         current_year = request.args.get('year', default=today.year, type=int)
         current_month = request.args.get('month', default=today.month, type=int)
@@ -66,39 +127,11 @@ def index():
         # e.g. ?month=2 on the 31st: keep the day inside the month
         current_day = min(max(current_day, 1), monthrange(current_year, current_month)[1])
 
-        start_of_day = datetime(current_year, current_month, current_day, 0, 0, 0).strftime('%Y-%m-%d %H:%M:%S')
-        end_of_day = datetime(current_year, current_month, current_day, 23, 59, 59).strftime('%Y-%m-%d %H:%M:%S')
-
-        cur = get_db().cursor()
-        cur.execute("""
-            SELECT transactions.amount, transactions.type, transactions.id, transactions.timestamp, transactions.category, transactions.place, transactions.comment
-            FROM transactions JOIN users ON transactions.user_id=users.id 
-            WHERE users.id = ? AND transactions.timestamp BETWEEN ? AND ?
-            """, (user_id, start_of_day, end_of_day))
-        transactions = cur.fetchall()
-
-        transactions.sort(key=lambda tx: datetime.strptime(tx[3], "%Y-%m-%d %H:%M:%S"))
-
-        cur.execute("""
-            SELECT category, SUM(amount)
-            FROM transactions
-            JOIN users ON transactions.user_id=users.id
-            WHERE user_id=? AND type='expense' AND timestamp BETWEEN ? AND ?
-            GROUP BY category
-            """, (user_id, start_of_day, end_of_day))
-        sum_by_categories = cur.fetchall()
- 
-        cur.execute("""
-            SELECT SUM(amount) 
-            FROM transactions 
-            WHERE user_id=? AND timestamp BETWEEN ? AND ?
-            """, (user_id, start_of_day, end_of_day))
-        sum = cur.fetchone()[0]
-
         if request.method == 'POST':
             tx, error = parse_transaction_form(request.form, current_year, current_month, current_day)
             if error:
                 return {'error': error}, 400
+            cur = get_db().cursor()
             cur.execute("INSERT INTO transactions(type,amount,user_id,timestamp,category,place,comment) VALUES(?,?,?,?,?,?,?)",
                         (tx['type'], tx['amount'], user_id, tx['timestamp'], tx['category'], tx['place'], tx['comment']))
             get_db().commit()
@@ -106,8 +139,11 @@ def index():
 
             app.logger.info(f'{email} -- Added transaction')
 
-            return redirect(url_for("index", month=current_month, day=current_day, year=current_year, username=username))
-        return render_template("index.html", txs=transactions, sum=sum or 0, current_month=current_month, current_day=current_day, current_year=current_year, sum_by_categories=sum_by_categories, username=username)
+            return redirect(url_for("index", month=current_month, day=current_day, year=current_year))
+        viewed = date(current_year, current_month, current_day)
+        entries = load_entries(user_id, viewed, viewed)
+        return render_template('day.html', viewed=viewed, previous=viewed - timedelta(days=1), next=viewed + timedelta(days=1),
+                               entries=entries, spent=total(entries, 'expense'), income=total(entries, 'income'))
     else:
         return redirect(url_for('login'))
 
@@ -152,69 +188,25 @@ def expenses_by_category():
 
 @app.route('/report', methods=['GET', 'POST'])
 def report():
-    if 'email' in session:
-        year = request.args.get('year', type=int, default=datetime.now().year)
-        month = request.args.get('month', type=int, default=datetime.now().month)
-        email = session["email"]
-        username = email.split("@")[0]
-        user_id = get_user_id(email)
-        timestamp_pattern = f"{year:04d}-{month:02d}-%"
+    if 'email' not in session:
+        return redirect(url_for('login'))
+    return month_page(get_user_id(session['email']), viewed_date())
 
-        cur = get_db().cursor()
-        cur.execute("SELECT SUM(amount) FROM transactions WHERE user_id=? AND type='expense' AND timestamp LIKE ?", (user_id, timestamp_pattern))
-        expenses = cur.fetchone()[0]
-        cur.execute("SELECT SUM(amount) FROM transactions WHERE user_id=? AND type='income' AND timestamp LIKE ?", (user_id, timestamp_pattern))
-        income = cur.fetchone()[0]
-        get_db().commit()
-        cur.close()
-        if expenses == None:
-            expenses = 0
-        if income == None:
-            income = 0
-        
-        expenses = round(float(expenses), 2)
-        income = round(float(income), 2)
-        
-        return render_template('report.html', current_year=year, current_month=month, expenses=expenses, income=income, username=username)
-    return redirect(url_for('login'))
 
 @app.route('/annual_report', methods=["GET", "POST"])
 def annual_report():
-    if "email" not in session:
+    if 'email' not in session:
         return redirect(url_for('login'))
-    year = request.args.get('year', type=int, default=datetime.now().year)
-    month = request.args.get('month', type=int, default=datetime.now().month)
-    email = session["email"]
-    username = email.split("@")[0]
-    user_id = get_user_id(email)
-    timestamp_pattern = f"{year}%"
-
-    cur = get_db().cursor()
-    cur.execute("SELECT SUM(amount) FROM transactions WHERE user_id=? AND type='expense' AND timestamp LIKE ?", (user_id, timestamp_pattern))
-    expense = cur.fetchone()[0]
-    if expense is None:
-        expense = 0
-    cur.execute("SELECT SUM(amount) FROM transactions WHERE user_id=? AND type='income' AND timestamp LIKE ?", (user_id, timestamp_pattern))
-    income = cur.fetchone()[0]
-    if income is None:
-        income = 0
-    cur.execute("SELECT category, SUM(amount) FROM transactions WHERE user_id=? AND type='expense' AND timestamp LIKE ? GROUP BY category", (user_id, timestamp_pattern))
-    sum_by_category = cur.fetchall()
-    new_sum_by_category = []
-    for cat in sum_by_category:
-        x = category_name.get(cat[0], cat[0])  # older rows may hold unknown categories
-        new_tx = (cat[0], cat[1], x)
-        new_sum_by_category.append(new_tx)
-    sum_by_category = new_sum_by_category
-    cur.execute("SELECT category, SUM(amount) FROM transactions WHERE user_id=? AND type='income' AND timestamp LIKE ? GROUP BY category", (user_id, timestamp_pattern))
-    income_by_category = cur.fetchall()
-    new_income_by_category = []
-    for cat in income_by_category:
-        x = income_category_name.get(cat[0], cat[0])
-        new_tx = (cat[0], cat[1], x)
-        new_income_by_category.append(new_tx)
-    income_by_category = new_income_by_category
-    return render_template('annual_report.html', current_year=year, current_month=month, username=username, expense=expense, income=income, sum_by_category=sum_by_category, income_by_category=income_by_category)
+    year = viewed_date().year
+    entries = load_entries(get_user_id(session['email']), date(year, 1, 1), date(year, 12, 31))
+    months = []
+    for number in range(1, 13):
+        in_month = [e for e in entries if e['when'].month == number]
+        months.append({'first': date(year, number, 1), 'spent': total(in_month, 'expense'),
+                       'income': total(in_month, 'income')})
+    return render_template('year.html', year=year, months=months, peak=max(m['spent'] for m in months),
+                           spent=total(entries, 'expense'), income=total(entries, 'income'),
+                           cards=category_cards(entries, 'expense') + category_cards(entries, 'income'))
 
 @app.route('/report_chart', methods=['GET'])
 def report_chart():
@@ -268,6 +260,8 @@ def update_tx():
         email = session['email']
         user_id = get_user_id(email)
         tx_id = request.form.get('tx_id', type=int)
+        if tx_id is not None and not 0 < tx_id < 2**63:
+            tx_id = None
         parsed = date_args(request.form)
         if tx_id is None or parsed is None:
             return {'error': 'Invalid request'}, 400
@@ -389,7 +383,6 @@ def search_transactions():
         return redirect(url_for('login'))
 
     email = session["email"]
-    username = email.split("@")[0]
     user_id = get_user_id(email)
 
     if user_id is None:
@@ -406,7 +399,7 @@ def search_transactions():
     elif query:
         cur = get_db().cursor()
         cur.execute("""
-            SELECT amount, type, id, timestamp, category, place, comment
+            SELECT id, type, category, amount, timestamp, place, comment
             FROM transactions
             WHERE user_id = ?
               AND place IS NOT NULL
@@ -415,15 +408,14 @@ def search_transactions():
             ORDER BY timestamp DESC, id DESC
             LIMIT 100
         """, (user_id, f"{query}%"))
-        transactions = cur.fetchall()
+        transactions = as_entries(cur.fetchall())
         cur.close()
 
         app.logger.info(f'{email} -- searched transactions')
 
     return render_template(
         'search.html',
-        txs=transactions,
+        entries=transactions,
         query=query,
-        error=error,
-        username=username
+        error=error
     )

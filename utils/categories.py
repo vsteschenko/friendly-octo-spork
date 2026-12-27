@@ -16,6 +16,7 @@ category_name = {
     "shopping": "Shopping",
     "subscriptions": "Subscriptions & Memberships",
     "transport": "Transportation",
+    "taxes": "Taxes",
     "travel": "Travel",
     "utilities": "Utilities",
     "work": "Work",

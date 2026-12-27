@@ -1,73 +1,17 @@
-<!DOCTYPE HTML>
-	<html>
-		<head>
-			<title>Ledger by Slava</title>
-			<meta charset="utf-8">
-			<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
-			<meta name="viewport" content="width=device-width, initial-scale=1">
-			<link rel="stylesheet" href="{{ url_for('static', filename='/landing-page/main.css') }}">
-			<link rel="stylesheet" href="{{ url_for('static', filename='/landing-page/font-awesome.min.css') }}">
-			<link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
-		</head>
-		<body>
-			<header id="header" class="alt">
-				<div class="logo">
-					<a href="/signup">Launch App</a>
-				</div>
-			</header>
-			<section class="banner full">
-				<article>
-					<img src="{{ url_for('static', filename='/landing-page/images/slide01.jpg') }}" alt="" width="1440" height="961">
-					<div class="inner">
-						<header>
-							<p>A free expense tracker by <a href="https://vsteschenko.me">Slava</a></p>
-							<h2>Ledger</h2>
-						</header>
-					</div>
-				</article><article>
-					<img src="{{ url_for('static', filename='/landing-page/images/slide02.jpg') }}" alt="" width="1440" height="961">
-					<div class="inner">
-						<header>
-							<p>Real-time income and expense tracking</p>
-							<h2>Track</h2>
-						</header>
-					</div>
-				</article>
-				<article>
-					<img src="{{ url_for('static', filename='/landing-page/images/slide03.jpg') }}" alt="" width="1440" height="961">
-					<div class="inner">
-						<header>
-							<p>Easy categorization of transactions</p>
-							<h2>Organize</h2>
-						</header></div>
-				</article>
-				<article>
-					<img src="{{ url_for('static', filename='/landing-page/images/slide04.jpg') }}" alt="" width="1440" height="961">
-					<div class="inner">
-						<header>
-							<p>Data security and privacy</p>
-							<h2>Secure</h2>
-						</header>
-					</div>
-			</section>
-			 <footer id="footer">
-				<div class="container">
-					<ul class="icons">
-						<li><a href="https://www.linkedin.com/in/viacheslav-steshchenko" class="icon fa fa-linkedin"><span class="label">Linkedin</span></a></li>
-						<li><a href="https://github.com/vsteschenko" class="icon fa fa-github"><span class="label">Github</span></a></li>
-						<li>
-							<a href="mailto:slava@vsteschenko.me?subject=Hey&body=Hi Slava, I'm interested in your project!" class="icon fa fa-envelope-o">
-								<span class="label">Email</span>
-							</a>
-						</li>
-					</ul>
-				</div>
-			</footer><div class="copyright">
-			Made with <a href="https://templated.co/">Templated</a>.
-			<script src="{{ url_for('static', filename='/landing-page/js/jquery.min.js') }}"></script>
-			<script src="{{ url_for('static', filename='/landing-page/js/jquery.scrollex.min.js') }}"></script>
-			<script src="{{ url_for('static', filename='/landing-page/js/skel.min.js') }}"></script>
-			<script src="{{ url_for('static', filename='/landing-page/js/util.js') }}"></script>
-			<script src="{{ url_for('static', filename='/landing-page/js/main.js') }}"></script>
-		</body>
-	</html>
+{% extends "base.html" %}
+{% block title %}Ledger by Slava{% endblock %}
+{% block body_class %}landing{% endblock %}
+{% block body %}
+<header class="top"><span class="logo">Ledger</span><a class="btn small" href="{{ url_for('login') }}">Log in</a></header>
+<main>
+  <section><h1>See where your money goes</h1>
+    <p>A free expense tracker by <a href="https://vsteschenko.me">Slava</a>. Write down what you spend and earn, and every category becomes a card.</p>
+    <a class="btn" href="{{ url_for('signup') }}">Create an account</a></section>
+  <div class="cards" aria-hidden="true">
+    <div class="card c-rent"><h2>Track</h2></div>
+    <div class="card c-shopping"><h2>Organize</h2></div>
+    <div class="card c-grocery open"><h2>Keep it private</h2><p>Income and expenses in one place, sorted into categories, by day, month and year.</p></div>
+  </div>
+</main>
+<footer><a href="https://www.linkedin.com/in/viacheslav-steshchenko">LinkedIn</a><a href="https://github.com/vsteschenko">GitHub</a><a href="mailto:slava@vsteschenko.me">slava@vsteschenko.me</a></footer>
+{% endblock %}

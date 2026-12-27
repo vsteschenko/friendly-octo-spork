@@ -1,0 +1,27 @@
+{% set tab = 'year' %}
+{% extends "app.html" %}
+{% block title %}{{ year }} · Ledger{% endblock %}
+{% block main %}
+<div class="period">
+  <a class="icon" href="{{ url_for('annual_report', year=year - 1) }}" aria-label="Previous year">{{ ui.icon('left') }}</a>
+  <span>{{ year }}</span>
+  <a class="icon" href="{{ url_for('annual_report', year=year + 1) }}" aria-label="Next year">{{ ui.icon('right') }}</a>
+</div>
+{{ ui.totals('Spent in ' ~ year, spent, income) }}
+<ul class="card white months">
+  {% for m in months %}
+  <li><a href="{{ url_for('index', year=year, month=m.first.month) }}"><span>{{ m.first.strftime('%b') }}</span>
+    <progress max="{{ peak or 1 }}" value="{{ m.spent }}" aria-hidden="true"></progress>
+    <b class="sum">{{ m.spent|money }}</b><small class="sum">{% if m.income %}+{{ m.income|money }}{% endif %}</small></a></li>
+  {% endfor %}
+</ul>
+<div class="cards" id="cards">
+  {% for card in cards %}
+  <section class="card {{ card.category|category_class(card.type) }}">
+    <h2><button type="button" data-open aria-expanded="false"
+      data-load="{{ url_for('transactions_by_categories_year', type=card.type, category=card.category, year=year) }}"><span>{{ card.category|category_label(card.type) }}</span><span class="sum">{{ '+' if card.type == 'income' }}{{ card.total|money }}</span></button></h2>
+    <div class="inside"><ul></ul></div>
+  </section>
+  {% endfor %}
+</div>
+{% endblock %}
