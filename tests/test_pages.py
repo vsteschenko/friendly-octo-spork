@@ -42,6 +42,27 @@ class PageTests(AppTestCase):
         self.assertIn(f"<h1>{both}</h1>", self.page(f"/annual_report?year={YEAR}"))
         self.assertIn(f"<h1>{one}</h1>", self.page(f"/?year={YEAR}&month=3&day=4"))
 
+    def test_day_tab_always_opens_today(self):
+        today = datetime.now()
+        link = f'id="today" href="/?year={today.year}&amp;month={today.month}&amp;day={today.day}"'
+        for url in ("/", f"/?year={YEAR}&month=3", f"/?year={YEAR}&month=3&day=4", "/annual_report?year=2024", "/search"):
+            with self.subTest(url=url):
+                self.assertIn(link, self.page(url))
+
+    def test_day_keeps_the_time_but_does_not_show_it(self):
+        self.add()
+        html = self.page(f"/?year={YEAR}&month=3&day=4")
+        self.assertIn('data-time="10:00"', html)
+        self.assertEqual(html.count("10:00"), 1)
+        self.assertNotIn('type="time"', html)
+
+    def test_sorting_is_offered_only_when_there_is_something_to_sort(self):
+        day = f"/?year={YEAR}&month=3&day=4"
+        self.add()
+        self.assertNotIn('id="sort"', self.page(day))
+        self.add(amount="7")
+        self.assertIn('id="sort"', self.page(day))
+
     def test_user_text_is_escaped(self):
         self.add(place='<script>x</script>" onclick="x', comment="<img src=x>")
         for url in (f"/?year={YEAR}&month=3", f"/?year={YEAR}&month=3&day=4", "/search?q=%3Cscript"):

@@ -9,11 +9,12 @@
 </div>
 {{ ui.totals('Spent in ' ~ first.strftime('%B'), spent, income) }}
 {% if cards %}
+{{ ui.sorting() }}
 <div class="cards" id="cards">
   {% for card in cards %}
   <section class="card {{ card.category|category_class(card.type) }}">
     <h2><button type="button" data-open aria-expanded="false"><span>{{ card.category|category_label(card.type) }}</span><span class="sum">{{ '+' if card.type == 'income' }}{{ card.total|money }}</span></button></h2>
-    <div class="inside"><ul>{% for e in card.entries %}{{ ui.entry(e) }}{% endfor %}</ul>
+    <div class="inside"><ul data-sort>{% for e in card.entries %}{{ ui.entry(e) }}{% endfor %}</ul>
     {% if card.entries|length > 5 %}<button type="button" class="more" data-more>Show all {{ card.entries|length }}</button>{% endif %}</div>
   </section>
   {% endfor %}

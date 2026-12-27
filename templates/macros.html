@@ -13,7 +13,7 @@
           data-date="{{ e.when.strftime('%Y-%m-%d') }}" data-time="{{ e.when.strftime('%H:%M') }}">
     {% if show_category %}<span class="dot {{ e.category|category_class(e.type) }}"></span>{% endif %}
     <span class="what"><b>{{ e.place or e.category|category_label(e.type) }}</b>
-      {%- if show_category %}<small>{{ e.when.strftime('%H:%M') }}, {{ e.category|category_label(e.type) }}</small>{% endif %}
+      {%- if show_category %}<small>{{ e.category|category_label(e.type) }}</small>{% endif %}
       {%- if e.comment %}<small>{{ e.comment }}</small>{% endif %}</span>
     {% if not show_category %}<small>{{ e.when.day }} {{ e.when.strftime('%b') }}</small>{% endif %}
     <b class="sum">{{ '+' if e.type == 'income' and show_category }}{{ e.amount|money }}</b>
@@ -27,4 +27,12 @@
   <dl><div><dt>Income</dt><dd>{{ income|money }}</dd></div>
     <div><dt>{{ 'Left' if income >= spent else 'Overspent' }}</dt><dd>{{ (income - spent)|money }}</dd></div></dl>
 </section>
+{% endmacro %}
+
+{% macro sorting() %}
+<fieldset class="sort" id="sort"><legend class="sr">Sort entries by</legend>
+  <span aria-hidden="true">Sort entries by</span>
+  <div class="switch"><label><input type="radio" name="sort" value="date" autocomplete="off" checked><span>Date</span></label>
+    <label><input type="radio" name="sort" value="amount" autocomplete="off"><span>Amount</span></label></div>
+</fieldset>
 {% endmacro %}

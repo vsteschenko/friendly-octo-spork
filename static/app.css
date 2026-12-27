@@ -90,6 +90,9 @@ dialog form{display:flex;flex-direction:column;gap:12px;min-height:100%;padding:
 .switch span{flex:1;min-height:40px;display:flex;align-items:center;justify-content:center;border-radius:13px;font-weight:600}
 .switch input:checked+span{background:var(--ink);color:#fff}
 .switch input:focus-visible+span,.chips input:focus-visible+span{outline:3px solid var(--ink);outline-offset:2px}
+.sort{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;font-weight:600}
+.sort .switch{width:190px}
+.sort .switch span{min-height:44px}
 .paper{padding:14px 18px 10px;box-shadow:0 -10px 0 -4px #ffd166,0 -18px 0 -8px #4cc9b0;margin-top:14px}
 .paper h3{font-size:16px}
 .paper input{width:100%;height:44px;padding:0;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;font-size:16px;font-weight:600}
@@ -98,7 +101,6 @@ dialog form{display:flex;flex-direction:column;gap:12px;min-height:100%;padding:
 .amount{display:flex;align-items:center;font-size:44px;font-weight:800;letter-spacing:-.04em}
 .paper .amount input{height:66px;border:0;font-size:inherit;font-weight:inherit}
 .paper:is(.c-rent,.c-loans,.c-credit_card,.c-taxes) input{color-scheme:dark}
-.pair{display:grid;grid-template-columns:1.4fr 1fr;gap:14px}
 .chips{display:flex;gap:8px;overflow-x:auto;margin:0 -18px;padding:4px 18px;scrollbar-width:none;flex:none}
 .chips label{flex:none}
 .chips span{min-height:44px;display:flex;align-items:center;padding:0 14px;border-radius:14px;background:var(--c);color:var(--on,var(--ink));font-weight:600;font-size:14px;white-space:nowrap}
@@ -158,6 +160,7 @@ footer a{display:flex;align-items:center;min-height:44px}
   .cards .card{break-inside:avoid;box-shadow:none;margin-bottom:16px;padding-bottom:14px}
   .cards .card+.card{margin-top:0}
   #cards:not(:has([data-load])) .inside{display:block}
+  .sort{justify-content:flex-start}
   .months{grid-template-columns:1fr 1fr;column-gap:40px}
   .months li:nth-child(2){border-top:0}
   .add{background:none;display:flex;justify-content:flex-end;padding-bottom:28px}

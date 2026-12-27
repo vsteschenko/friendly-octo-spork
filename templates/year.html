@@ -15,12 +15,13 @@
     <b class="sum">{{ m.spent|money }}</b><small class="sum">{% if m.income %}+{{ m.income|money }}{% endif %}</small></a></li>
   {% endfor %}
 </ul>
+{% if cards %}{{ ui.sorting() }}{% endif %}
 <div class="cards" id="cards">
   {% for card in cards %}
   <section class="card {{ card.category|category_class(card.type) }}">
     <h2><button type="button" data-open aria-expanded="false"
       data-load="{{ url_for('transactions_by_categories_year', type=card.type, category=card.category, year=year) }}"><span>{{ card.category|category_label(card.type) }}</span><span class="sum">{{ '+' if card.type == 'income' }}{{ card.total|money }}</span></button></h2>
-    <div class="inside"><ul></ul></div>
+    <div class="inside"><ul data-sort></ul></div>
   </section>
   {% endfor %}
 </div>
