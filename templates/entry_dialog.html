@@ -2,6 +2,7 @@
   <form id="entry-form" method="post" action="{{ url_for('index') }}" data-add="{{ url_for('index') }}" data-edit="{{ url_for('update_tx') }}" data-delete="{{ url_for('delete_tx') }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <input type="hidden" name="tx_id">
+    <input type="hidden" name="tx_time">
     <div class="dialog-top"><h2 id="dialog-title">New entry</h2>
       <button type="button" class="icon" id="close" aria-label="Close">{{ ui.icon('close') }}</button></div>
     <div class="switch">
@@ -13,10 +14,7 @@
       <label class="amount"><span class="sr">Amount in euros</span>
         <input name="amount" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00" maxlength="13" required><span aria-hidden="true">€</span></label>
       <label><span class="sr">Place</span><input name="place" type="text" maxlength="100" autocomplete="off" placeholder="Place"></label>
-      <div class="pair">
-        <label><span class="sr">Date</span><input name="date" type="date" min="1900-01-01" max="2200-12-31" required></label>
-        <label><span class="sr">Time</span><input name="tx_time" type="time" required></label>
-      </div>
+      <label><span class="sr">Date</span><input name="date" type="date" min="1900-01-01" max="2200-12-31" required></label>
       <label><span class="sr">Comment</span><input name="comment" type="text" maxlength="250" autocomplete="off" placeholder="Comment"></label>
     </div>
     {% for kind, names in [('expense', expense_categories), ('income', income_categories)] %}

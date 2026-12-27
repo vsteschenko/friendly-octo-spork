@@ -49,6 +49,13 @@ class PageTests(AppTestCase):
             with self.subTest(url=url):
                 self.assertIn(link, self.page(url))
 
+    def test_day_keeps_the_time_but_does_not_show_it(self):
+        self.add()
+        html = self.page(f"/?year={YEAR}&month=3&day=4")
+        self.assertIn('data-time="10:00"', html)
+        self.assertEqual(html.count("10:00"), 1)
+        self.assertNotIn('type="time"', html)
+
     def test_sorting_is_offered_only_when_there_is_something_to_sort(self):
         day = f"/?year={YEAR}&month=3&day=4"
         self.add()
