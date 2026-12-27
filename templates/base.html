@@ -7,8 +7,10 @@
   <title>{% block title %}Ledger{% endblock %}</title>
   <link rel="preload" href="{{ url_for('static', filename='fonts/sora-latin.woff2') }}" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
-  <link rel="icon" href="{{ url_for('static', filename='apple-touch-icon.png') }}">
+  <link rel="icon" href="{{ url_for('static', filename='icon-32.png') }}" sizes="32x32" type="image/png">
+  <link rel="icon" href="{{ url_for('static', filename='icon.svg') }}" sizes="any" type="image/svg+xml">
   <link rel="apple-touch-icon" href="{{ url_for('static', filename='apple-touch-icon.png') }}">
+  {% block head %}{% endblock %}
 </head>
 <body class="{% block body_class %}{% endblock %}">
 {% block body %}{% endblock %}
