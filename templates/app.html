@@ -5,7 +5,7 @@
   <a class="logo" href="{{ url_for('index') }}">Ledger</a>
   {% set today = now() %}
   <nav aria-label="Period">
-    <a href="{{ url_for('index', year=(day or today).year, month=(day or today).month, day=(day or today).day) }}" {% if tab == 'day' %}aria-current="page"{% endif %}>Day</a>
+    <a id="today" href="{{ url_for('index', year=today.year, month=today.month, day=today.day) }}" {% if tab == 'day' %}aria-current="page"{% endif %}>Day</a>
     <a href="{{ url_for('index', year=(day or today).year, month=(day or today).month) }}" {% if tab == 'month' %}aria-current="page"{% endif %}>Month</a>
     <a href="{{ url_for('annual_report', year=(day or today).year) }}" {% if tab == 'year' %}aria-current="page"{% endif %}>Year</a>
   </nav>

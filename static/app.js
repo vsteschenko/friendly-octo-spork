@@ -16,6 +16,27 @@
     if (year >= 1900 && year <= 2200) location.href = `/?year=${year}&month=${month}&day=${day}`;
   });
 
+  // The Day tab opens today by the phone's own clock, even if the page was left open overnight
+  $("today").addEventListener("click", (e) => {
+    const now = new Date();
+    e.currentTarget.href = `/?year=${now.getFullYear()}&month=${now.getMonth() + 1}&day=${now.getDate()}`;
+  });
+
+  // Sorting: by date is the order the server sends, by amount is largest first
+  const sort = $("sort"), byDate = new WeakMap();
+  const sortList = (list) => {
+    if (!byDate.has(list)) byDate.set(list, [...list.children]);
+    const rows = [...byDate.get(list)], amount = (li) => Number(li.firstElementChild.dataset.amount);
+    if (sort?.querySelector(":checked").value === "amount") rows.sort((a, b) => amount(b) - amount(a));
+    list.append(...rows);
+  };
+  if (sort) {
+    const sortAll = () => document.querySelectorAll("[data-sort]").forEach((list) => { if (list.children.length) sortList(list); });
+    // Remembered until the tab is closed
+    if (sessionStorage.getItem("sort") === "amount") { sort.querySelector("[value=amount]").checked = true; sortAll(); }
+    sort.addEventListener("change", (e) => { sessionStorage.setItem("sort", e.target.value); sortAll(); });
+  }
+
   // Category cards
   const loadYearEntries = async (button) => {
     const list = button.closest(".card").querySelector("ul");
@@ -31,12 +52,14 @@
         const what = document.createElement("span"), when = document.createElement("small"), sum = document.createElement("b");
         a.className = "entry"; what.className = "what"; sum.className = "sum";
         a.href = `/?year=${year}&month=${month}&day=${day}`;
+        a.dataset.amount = Math.abs(tx.amount);
         what.textContent = tx.place || "No place";
         when.textContent = `${day} ${new Date(year, month - 1, day).toLocaleString("en", { month: "short" })}`;
         sum.textContent = money(tx.amount);
         a.append(what, when, sum); li.append(a);
         return li;
       }));
+      sortList(list);
       button.dataset.loaded = "1";
     } catch {
       note("Could not load. Close the card and open it again.");
