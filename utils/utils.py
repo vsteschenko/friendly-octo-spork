@@ -17,6 +17,8 @@ def password_validator(password: str):
         return False, "Password required"
     if len(password) < 10:
         return False, "Password must be at least 10 characters long"
+    if len(password.encode('utf-8')) > 72:
+        return False, "Password is too long: use up to 72 characters (36 if it is not in Latin letters)"
     has_letter = any(ch.isalpha() for ch in password)
     has_digit = any(ch.isdigit() for ch in password)
     if not has_letter or not has_digit:
@@ -84,6 +86,13 @@ def record_login_attempt(email: str, ip: str, success: bool):
     db.commit()
     cur.close()
 
+def is_over_limit(action: str, key: str, limit: int, window_seconds: int) -> bool:
+    """Same check as hit_rate_limit, without counting an event."""
+    cutoff = (datetime.now() - timedelta(seconds=window_seconds)).isoformat()
+    count = get_db().execute("SELECT COUNT(*) FROM rate_events WHERE action = ? AND key = ? AND timestamp >= ?",
+                             (action, key, cutoff)).fetchone()[0]
+    return count >= limit
+
 def hit_rate_limit(action: str, key: str, limit: int, window_seconds: int) -> bool:
     """Count one event for (action, key). Returns True if the limit was already reached.
 
@@ -132,6 +141,7 @@ def handle_delete_confirmation(token):
 
     try:
         cur.execute("DELETE FROM transactions WHERE user_id = ?", (user_id,))
+        cur.execute("DELETE FROM sessions WHERE user_id = ?", (user_id,))
         cur.execute("DELETE FROM users WHERE id = ?", (user_id,))
         get_db().commit()
         cur.close()

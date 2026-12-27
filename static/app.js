@@ -141,7 +141,7 @@
     save.disabled = remove.disabled = true;
     try {
       // Success is always a redirect; then reload to show the new numbers.
-      const response = await fetch(url, { method: "POST", body, redirect: "manual" });
+      const response = await fetch(url, { method: "POST", body, headers: { Accept: "application/json" }, redirect: "manual" });
       if (response.type === "opaqueredirect") { location.reload(); return; }
       const data = await response.json().catch(() => null);
       showError(data?.error || "Could not save. Reload the page and try again.");
