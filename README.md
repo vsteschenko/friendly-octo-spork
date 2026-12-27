@@ -7,8 +7,8 @@
 ## Features
 
 - Add, edit, and delete income and expense records
-- Categorize transactions
-- Monthly and yearly summaries
+- Categorize transactions, shown as colored cards
+- Daily, monthly and yearly views
 
 ---
 
@@ -16,7 +16,7 @@
 
 - **Backend:** Flask
 - **Database:** SQLite
-- **Frontend:** HTML, CSS, JavaScript
+- **Frontend:** Jinja templates, one CSS file and one JavaScript file, no third-party libraries or CDNs
 - **Authentication:** Flask + bcrypt
 - **Email:** Brevo transactional API
 

@@ -1,0 +1,15 @@
+{% set tab = 'day' %}{% set day = viewed %}{% set add_date = viewed %}{% set editable = true %}
+{% extends "app.html" %}
+{% block title %}{{ viewed.day }} {{ viewed.strftime('%B %Y') }} · Ledger{% endblock %}
+{% block main %}
+<div class="narrow">
+<div class="period">
+  <a class="icon" href="{{ url_for('index', year=previous.year, month=previous.month, day=previous.day) }}" aria-label="Previous day">{{ ui.icon('left') }}</a>
+  <label><span class="sr">Go to date</span><input type="date" id="go" value="{{ viewed }}" min="1900-01-01" max="2200-12-31"></label>
+  <a class="icon" href="{{ url_for('index', year=next.year, month=next.month, day=next.day) }}" aria-label="Next day">{{ ui.icon('right') }}</a>
+</div>
+{{ ui.totals('Spent on ' ~ viewed.strftime('%A') ~ ', ' ~ viewed.day ~ ' ' ~ viewed.strftime('%B'), spent, income) }}
+{% if entries %}<ul class="card white">{% for e in entries %}{{ ui.entry(e, true) }}{% endfor %}</ul>
+{% else %}<p class="empty">Nothing recorded on this day yet.</p>{% endif %}
+</div>
+{% endblock %}

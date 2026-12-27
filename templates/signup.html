@@ -1,24 +1,15 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Signup</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='forms.css') }}">
-    <link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
-</head>
-<body>
-    <form method="post" action="{{ url_for('signup') }}">
-        <h1>Sign up</h1>
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <input type="text" name="email" placeholder="Email" id="field">
-        <input type="password" name="password" placeholder="Password" id="field">
-        <input type="password" name="confirm_password" placeholder="Confirm Password" id="field">
-        {%if error %}
-            <div style="color:red">{{ error }}</div>
-        {% endif %}
-        <input type="submit" value="Signup" id="login">
-        <a href="/login">Already have an account?</a>
-    </form>
-</body>
-</html>
+{% extends "auth.html" %}
+{% from "fields.html" import field %}
+{% block title %}Sign up · Ledger{% endblock %}
+{% block card %}
+<h1>Create an account</h1>
+<form method="post" action="{{ url_for('signup') }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  {{ field('Email', 'email', 'email', 'username') }}
+  {{ field('Password', 'password', 'password', 'new-password', 'At least 10 characters, with a letter and a digit') }}
+  {{ field('Repeat password', 'confirm_password', 'password', 'new-password') }}
+  {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+  <button class="btn">Sign up</button>
+</form>
+<p class="links"><a href="{{ url_for('login') }}">I already have an account</a></p>
+{% endblock %}

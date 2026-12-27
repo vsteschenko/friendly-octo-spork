@@ -6,12 +6,12 @@ from flask import Flask, g
 from flask.logging import default_handler
 import os
 import re
-from datetime import datetime
+from datetime import date
 import logging
 from logging.handlers import RotatingFileHandler
 from werkzeug.middleware.proxy_fix import ProxyFix
 from config import DevelopmentConfig, ProductionConfig
-from db import get_db
+from utils.categories import category_name, income_category_name
 
 app = Flask(__name__)
 # Trust exactly one proxy (nginx) for the client IP, scheme and host.
@@ -50,16 +50,26 @@ for handler in handlers:
     app.logger.addHandler(handler)
 app.logger.setLevel(logging.INFO)
 
-@app.template_filter('datetimeformat')
-def datetimeformat(value, format='%H:%M'):
-    dt = datetime.strptime(value, '%Y-%m-%d %H:%M:%S')
-    return dt.strftime(format)
+@app.template_filter('money')
+def money(value):
+    """1234.5 -> 1 234.50 € (with non-breaking spaces)"""
+    return f"{abs(value or 0):,.2f} €".replace(',', ' ').replace(' ', '\u00a0')
 
-@app.template_filter('currency')
-def currency_format(value):
-    if value is None:
-        return "0.00"
-    return "{:.2f}".format(float(value))
+@app.template_filter('category_label')
+def category_label(category, tx_type='expense'):
+    names = income_category_name if tx_type == 'income' else category_name
+    # older rows may hold unknown categories
+    return names.get(category) or (category or 'other').replace('_', ' ').capitalize()
+
+@app.template_filter('category_class')
+def category_class(category, tx_type='expense'):
+    if tx_type == 'income':
+        return 'c-income'
+    return f"c-{category}" if category in category_name else 'c-other'
+
+@app.context_processor
+def template_globals():
+    return {'now': date.today, 'expense_categories': category_name, 'income_categories': income_category_name}
 
 @app.teardown_appcontext
 def close_connection(exception):
