@@ -1,6 +1,7 @@
 
 services:
   ledger:
+    mem_limit: 256m
     env_file:
       - /home/ledgeradmin/ledger/env/ledger.env
     volumes:
