@@ -126,9 +126,6 @@ dialog form{display:flex;flex-direction:column;gap:12px;min-height:100%;padding:
 .links{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 20px;margin-top:12px}
 .links a{display:flex;align-items:center;min-height:44px}
 
-.landing main{display:grid;gap:36px;padding-top:36px;padding-bottom:40px}
-.landing section p{font-size:18px;margin:16px 0 24px;max-width:46ch}
-.landing .card h2{padding:18px 0;font-size:22px}
 footer{display:flex;flex-wrap:wrap;gap:0 24px;max-width:1240px;margin:0 auto;padding:0 18px 24px}
 footer a{display:flex;align-items:center;min-height:44px}
 
@@ -171,9 +168,5 @@ footer a{display:flex;align-items:center;min-height:44px}
   .chips span{min-height:36px;padding:0 11px;font-size:13px}
   .pad{display:none}
   .auth h1{font-size:30px}
-  .landing main{grid-template-columns:1.2fr 1fr;gap:60px;align-items:center;padding-top:80px}
-  .landing section .btn{width:max-content}
-  .landing .cards{columns:auto}
-  .landing .cards .card+.card{margin-top:-10px}
 }
 @media(min-width:1080px){.cards{columns:3}}

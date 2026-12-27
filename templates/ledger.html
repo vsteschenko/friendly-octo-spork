@@ -1,17 +1,57 @@
 {% extends "base.html" %}
 {% block title %}Ledger by Slava{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='landing.css') }}">{% endblock %}
 {% block body_class %}landing{% endblock %}
+{% macro mini(category, name, total) %}<div class="mc c-{{ category }}"><div class="mc-top"><span>{{ name }}</span><span>{{ total }} €</span></div>{{ caller() if caller }}</div>{% endmacro %}
 {% block body %}
 <header class="top"><span class="logo">Ledger</span><a class="btn small" href="{{ url_for('login') }}">Log in</a></header>
 <main>
-  <section><h1>See where your money goes</h1>
-    <p>A free expense tracker by <a href="https://vsteschenko.me">Slava</a>. Write down what you spend and earn, and every category becomes a card.</p>
-    <a class="btn" href="{{ url_for('signup') }}">Create an account</a></section>
-  <div class="cards" aria-hidden="true">
-    <div class="card c-rent"><h2>Track</h2></div>
-    <div class="card c-shopping"><h2>Organize</h2></div>
-    <div class="card c-grocery open"><h2>Keep it private</h2><p>Income and expenses in one place, sorted into categories, by day, month and year.</p></div>
-  </div>
+  <section class="hero"><div class="wrap">
+    <div class="pitch">
+      <h1>Every category gets its own card</h1>
+      <p>Ledger is a free expense tracker. Write down what you spend and see where the month went.</p>
+      <a class="btn" href="{{ url_for('signup') }}">Create an account</a>
+    </div>
+    <div class="show" role="img" aria-label="Ledger on two phones: a month of spending as a stack of cards, and the form for a new entry">
+      <div class="phone" aria-hidden="true">
+        <b>Ledger</b><small>Spent in December</small><strong>1&nbsp;861.35&nbsp;€</strong>
+        {{ mini("rent", "Rent", "850.00") }}{{ mini("shopping", "Shopping", "338.40") }}{{ mini("dining", "Dining Out", "261.70") }}{{ mini("utilities", "Utilities", "214.20") }}
+        {% call mini("grocery", "Grocery", "197.05") %}<ul>
+          {% for place, day, sum in [("Lidl", 27, "34.20"), ("Carrefour", 24, "96.40"), ("Lidl", 20, "38.60"), ("Carrefour", 16, "27.85")] %}
+          <li><span>{{ place }}</span><small>{{ day }} Dec</small><b>{{ sum }} €</b></li>
+          {% endfor %}
+        </ul>{% endcall %}
+      </div>
+      <div class="phone second" aria-hidden="true">
+        <b>New entry</b>
+        <div class="mc c-dining"><div class="mc-top">Dining Out</div><strong>12.50&nbsp;€</strong><p>Cafe Luna</p><p>27 Dec, 19:20</p></div>
+        <div class="keys">{% for key in "123456789.0←" %}<span>{{ key }}</span>{% endfor %}</div>
+      </div>
+    </div>
+  </div></section>
+  <section class="wrap views">
+    <h2>Three ways to look at your money</h2>
+    <div class="view c-transport"><h3>Day</h3><p>Everything you bought, in order.</p>
+      <ul>
+        {% for category, place, sum in [("grocery", "Lidl", "34.20"), ("transport", "Metro", "2.40"), ("shopping", "Decathlon", "45.00"), ("dining", "Cafe Luna", "12.50")] %}
+        <li><i class="c-{{ category }}"></i><span>{{ place }}</span><b>{{ sum }} €</b></li>
+        {% endfor %}
+      </ul></div>
+    <div class="view c-subscriptions"><h3>Month</h3><p>Categories sorted by how much they took.</p>
+      <div class="stack">{{ mini("rent", "Rent", "850.00") }}{{ mini("shopping", "Shopping", "338.40") }}{{ mini("dining", "Dining Out", "261.70") }}</div></div>
+    <div class="view c-dining"><h3>Year</h3><p>Twelve months side by side.</p>
+      <div class="bars" aria-hidden="true">{% for _ in range(12) %}<i></i>{% endfor %}</div></div>
+  </section>
+  <section class="safe"><div class="wrap">
+    <h2>Your numbers stay yours</h2>
+    <dl>
+      <div><dt>No trackers or ads</dt><dd>The site loads nothing from other companies.</dd></div>
+      <div><dt>Passwords are hashed</dt><dd>Nobody can read yours, not even me.</dd></div>
+      <div><dt>Signs you out by itself</dt><dd>After 30 minutes without activity.</dd></div>
+      <div><dt>Delete everything any time</dt><dd>One confirmation by email removes your account and entries.</dd></div>
+    </dl>
+  </div></section>
+  <section class="wrap end"><h2>Start with today’s coffee</h2><a class="btn" href="{{ url_for('signup') }}">Create an account</a></section>
 </main>
-<footer><a href="https://www.linkedin.com/in/viacheslav-steshchenko">LinkedIn</a><a href="https://github.com/vsteschenko">GitHub</a><a href="mailto:slava@vsteschenko.me">slava@vsteschenko.me</a></footer>
+<footer><span>Made by <a href="https://vsteschenko.me">Slava</a></span><a href="https://www.linkedin.com/in/viacheslav-steshchenko">LinkedIn</a><a href="https://github.com/vsteschenko">GitHub</a><a href="mailto:slava@vsteschenko.me">slava@vsteschenko.me</a></footer>
 {% endblock %}
