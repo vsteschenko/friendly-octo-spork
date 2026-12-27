@@ -19,6 +19,10 @@ def hash_password(password):
     return bcrypt.hashpw(password.encode('utf-8'), bcrypt.gensalt(rounds=BCRYPT_ROUNDS))
 
 
+# Keeps login timing the same for unknown emails.
+DUMMY_PASSWORD_HASH = hash_password("no such account")
+
+
 @app.before_request
 def drop_stale_sessions():
     """Log out sessions whose account was deleted or whose password changed since login."""
@@ -122,6 +126,7 @@ def login():
         cur.close()
 
         if not user:
+            bcrypt.checkpw(password.encode('utf-8'), DUMMY_PASSWORD_HASH)
             app.logger.warning(f'Failed login attempt - User not found or wrong password. Email: {email}')
             record_login_attempt(email, ip, success=False)
             return render_template('login.html', error="Invalid email or password")
@@ -224,7 +229,8 @@ def change_password():
             return render_template("change_password.html", error=error)
 
         new_hash = hash_password(new_password)
-        cur.execute("UPDATE users SET password = ? WHERE email = ?", (new_hash, email))
+        cur.execute("UPDATE users SET password = ?, reset_token = NULL, reset_token_expires_at = NULL WHERE email = ?",
+                    (new_hash, email))
         db.commit()
         cur.close()
         # Keep this browser logged in; every other session is logged out.
