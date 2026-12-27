@@ -1,4 +1,8 @@
-from tests.base import AppTestCase, PASSWORD
+from unittest.mock import patch
+
+import bcrypt
+
+from tests.base import AppTestCase, PASSWORD, app
 from tokens import hash_token
 
 
@@ -171,3 +175,25 @@ class StaleSessionTests(AppTestCase):
         self.assertEqual(r.status_code, 302)
         self.assertIn("/login", r.headers["Location"])
         self.assertEqual(self.query("SELECT COUNT(*) FROM transactions")[0][0], 0)
+
+
+class HardeningTests(AppTestCase):
+    def test_unknown_email_costs_a_password_check(self):
+        with patch("CRUD.user.bcrypt.checkpw", wraps=bcrypt.checkpw) as check:
+            r = self.login("nobody@vsteschenko.me")
+        self.assertIn("Invalid email or password", r.get_data(as_text=True))
+        self.assertEqual(check.call_count, 1)
+
+    def test_password_change_cancels_reset_link(self):
+        self.create_verified_user("reset@vsteschenko.me")
+        self.client.post("/forgot_password", data=dict(email="reset@vsteschenko.me"))
+        token = self.last_token("reset_password")
+        self.login("reset@vsteschenko.me")
+        r = self.client.post("/change_password", data=dict(
+            current_password=PASSWORD, new_password="changedpass22", confirm_password="changedpass22"))
+        self.assertIn("Password changed successfully", r.get_data(as_text=True))
+
+        r = app.test_client().post("/reset_password", data=dict(
+            token=token, new_password="attacker12345", confirm_password="attacker12345"))
+        self.assertEqual(r.status_code, 400)
+        self.assertEqual(self.login("reset@vsteschenko.me", "changedpass22").status_code, 302)

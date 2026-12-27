@@ -1,13 +1,30 @@
 import os
+from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import quote
 from flask import current_app
 import sib_api_v3_sdk
 from sib_api_v3_sdk.rest import ApiException
 
 SENDER_EMAIL = "slava@vsteschenko.me"
+REQUEST_TIMEOUT = (5, 10)  # connect, read (seconds)
+
+# Background sending: a slow Brevo must not block the single worker.
+_executor = ThreadPoolExecutor(max_workers=2, thread_name_prefix="email")
 
 
-def _send(email, subject, sender_name, body_html, log_label):
+def _send(*args):
+    _executor.submit(_send_in_context, current_app._get_current_object(), *args)
+
+
+def _send_in_context(app, *args):
+    with app.app_context():
+        try:
+            _deliver(*args)
+        except Exception as e:
+            app.logger.error(f"Email task failed: {type(e).__name__}")
+
+
+def _deliver(email, subject, sender_name, body_html, log_label):
     # Read the key when sending (not at import time) so it is always the
     # current value from the environment / .env file.
     configuration = sib_api_v3_sdk.Configuration()
@@ -21,7 +38,7 @@ def _send(email, subject, sender_name, body_html, log_label):
         html_content=f"<html><body>{body_html}</body></html>",
     )
     try:
-        response = api_instance.send_transac_email(message)
+        response = api_instance.send_transac_email(message, _request_timeout=REQUEST_TIMEOUT)
         current_app.logger.info(f"{log_label} email sent to {email}. Message ID: {response.message_id}")
     except ApiException as e:
         # Log only the status: the full exception can include request details.
