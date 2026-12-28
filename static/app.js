@@ -179,7 +179,7 @@
     if (!(parseFloat(fields.amount.value) > 0)) { showError("Enter an amount"); fields.amount.focus(); return; }
     if (!form.querySelector(`[name="${fields.type.value}-category"]:checked`)) { showError("Choose a category"); return; }
     showError("");
-    send(form.action);
+    send(fields.tx_id.value ? form.dataset.edit : form.dataset.add);
   });
   remove.addEventListener("click", () => {
     if (remove.textContent === "Delete") { remove.textContent = "Sure?"; return; }
