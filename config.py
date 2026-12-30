@@ -3,7 +3,8 @@ import os
 class BaseConfig:
     SECRET_KEY = os.getenv("SECRET_KEY")
     DATABASE = os.getenv("DATABASE")
-    WTF_CSRF_TIME_LIMIT = 3600
+    # A form works as long as the session it belongs to. Sessions have their own limits (sessions.py).
+    WTF_CSRF_TIME_LIMIT = None
     SESSION_COOKIE_HTTPONLY = True
     SESSION_COOKIE_SAMESITE = "Lax"
     PERMANENT_SESSION_LIFETIME = 60 * 60 * 8

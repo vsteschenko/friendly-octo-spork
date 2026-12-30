@@ -1,8 +1,19 @@
-from flask import request
-from flask_wtf.csrf import CSRFProtect
+from flask import render_template, request
+from flask_wtf.csrf import CSRFError, CSRFProtect
 from app import app
 
 csrf = CSRFProtect(app)
+
+@app.errorhandler(CSRFError)
+def csrf_failed(error):
+    """Usually a page the browser restored after its session cookie was gone. The request is still refused."""
+    app.logger.warning(f"CSRF check failed on {request.path}: {error.description}")
+    if request.accept_mimetypes.best == 'application/json':
+        return {'error': 'This page is out of date. Reload the page and try again.'}, 400
+    if request.endpoint == 'login':
+        # The form is rendered with a new token, so the next try works.
+        return render_template('login.html', error='This page was out of date. Log in once more.'), 400
+    return 'This page is out of date. Go back, reload it and try again.', 400
 
 @app.after_request
 def add_security_headers(response):
