@@ -5,6 +5,7 @@ from datetime import date, datetime, timedelta
 from calendar import monthrange
 from db import get_db
 from utils.categories import category_name, income_category_name
+from utils.money import to_euros
 from utils.validation import parse_transaction_form
 
 
@@ -36,9 +37,9 @@ def viewed_date():
 
 
 def as_entries(rows):
-    """Rows of (id, type, category, amount, timestamp, place, comment) as dicts for the templates."""
+    """Rows of (id, type, category, amount_cents, timestamp, place, comment) as dicts for the templates."""
     return [{
-        'id': row[0], 'type': row[1], 'category': row[2], 'amount': abs(row[3] or 0),
+        'id': row[0], 'type': row[1], 'category': row[2], 'cents': abs(row[3]),
         'when': datetime.fromisoformat(row[4]),
         'place': row[5] or '', 'comment': row[6] or '',
     } for row in rows]
@@ -47,7 +48,7 @@ def as_entries(rows):
 def load_entries(user_id, first, last):
     cur = get_db().cursor()
     cur.execute("""
-        SELECT id, type, category, amount, timestamp, place, comment
+        SELECT id, type, category, amount_cents, timestamp, place, comment
         FROM transactions
         WHERE user_id = ? AND timestamp BETWEEN ? AND ?
         ORDER BY timestamp DESC, id DESC
@@ -58,7 +59,7 @@ def load_entries(user_id, first, last):
 
 
 def total(entries, tx_type):
-    return sum(e['amount'] for e in entries if e['type'] == tx_type)
+    return sum(e['cents'] for e in entries if e['type'] == tx_type)
 
 
 def category_cards(entries, tx_type):
@@ -132,8 +133,8 @@ def index():
             if error:
                 return {'error': error}, 400
             cur = get_db().cursor()
-            cur.execute("INSERT INTO transactions(type,amount,user_id,timestamp,category,place,comment) VALUES(?,?,?,?,?,?,?)",
-                        (tx['type'], tx['amount'], user_id, tx['timestamp'], tx['category'], tx['place'], tx['comment']))
+            cur.execute("INSERT INTO transactions(type,amount_cents,user_id,timestamp,category,place,comment) VALUES(?,?,?,?,?,?,?)",
+                        (tx['type'], tx['amount_cents'], user_id, tx['timestamp'], tx['category'], tx['place'], tx['comment']))
             get_db().commit()
             cur.close()
 
@@ -165,7 +166,7 @@ def expenses_by_category():
 
     cur = get_db().cursor()
     cur.execute("""
-        SELECT category, SUM(amount)
+        SELECT category, SUM(amount_cents)
         FROM transactions
         WHERE user_id=? AND type='expense' AND timestamp BETWEEN ? AND ?
         GROUP BY category
@@ -177,8 +178,8 @@ def expenses_by_category():
     data = cur.fetchall()
     cur.close()
     categories = [row[0] for row in data]
-    amounts = [round(abs(float(row[1])), 2) for row in data]
-    real_amounts = amounts
+    amounts = [abs(row[1]) for row in data]
+    real_amounts = [to_euros(cents) for cents in amounts]
     total = sum(amounts)
     if total > 0:
         amounts = [round(amount * 100 / total, 1) for amount in amounts]
@@ -218,13 +219,13 @@ def report_chart():
         timestamp_pattern = f"{year:04d}-{month:02d}-%"
 
         cur = get_db().cursor()
-        cur.execute("SELECT category, SUM(amount) FROM transactions WHERE user_id=? AND type='expense' AND timestamp LIKE ? GROUP BY category ", (user_id, timestamp_pattern))
+        cur.execute("SELECT category, SUM(amount_cents) FROM transactions WHERE user_id=? AND type='expense' AND timestamp LIKE ? GROUP BY category ", (user_id, timestamp_pattern))
         data = cur.fetchall()
         get_db().commit()
         cur.close()
 
         categories = [row[0] for row in data]
-        amounts = [round(float(row[1]) * -1, 2) for row in data]
+        amounts = [to_euros(-row[1]) for row in data]
 
         return jsonify({"categories": categories,"amounts": amounts})
     return jsonify({"error": "Unauthorized"}), 401
@@ -279,9 +280,9 @@ def update_tx():
 
         cur.execute("""
             UPDATE transactions
-            SET type = ?, place = ?, amount = ?, category = ?, timestamp = ?, comment = ?
+            SET type = ?, place = ?, amount_cents = ?, category = ?, timestamp = ?, comment = ?
             WHERE id = ? AND user_id = ?
-        """, (tx['type'], tx['place'], tx['amount'], tx['category'], tx['timestamp'], tx['comment'], tx_id, user_id))
+        """, (tx['type'], tx['place'], tx['amount_cents'], tx['category'], tx['timestamp'], tx['comment'], tx_id, user_id))
         get_db().commit()
         cur.close()
 
@@ -314,18 +315,18 @@ def transactions_by_categories():
     last_day = datetime(year, month, last_day_num, 23, 59, 59).strftime('%Y-%m-%d %H:%M:%S')
 
     cur = get_db().cursor()
-    cur.execute("SELECT amount, timestamp, category, place FROM transactions WHERE user_id=? AND type='expense' AND category=? AND timestamp BETWEEN ? AND ? ORDER BY timestamp ASC", (user_id, category, first_day, last_day))
+    cur.execute("SELECT amount_cents, timestamp, category, place FROM transactions WHERE user_id=? AND type='expense' AND category=? AND timestamp BETWEEN ? AND ? ORDER BY timestamp ASC", (user_id, category, first_day, last_day))
     rows = cur.fetchall()
     cur.close()
 
     transactions = [
         {
-            "amount": float(amount),
+            "amount": to_euros(cents),
             "timestamp": timestamp,
             "category": category,
             "place": place,
         }
-        for amount, timestamp, category, place in rows
+        for cents, timestamp, category, place in rows
     ]
     return jsonify(transactions)
 
@@ -353,7 +354,7 @@ def transactions_by_categories_year():
     cur = get_db().cursor()
     cur.execute(
         """
-        SELECT amount, timestamp, category, place
+        SELECT amount_cents, timestamp, category, place
         FROM transactions
         WHERE user_id=?
           AND type=?
@@ -368,12 +369,12 @@ def transactions_by_categories_year():
 
     transactions = [
         {
-            "amount": float(amount),
+            "amount": to_euros(cents),
             "timestamp": timestamp,
             "category": category,
             "place": place,
         }
-        for amount, timestamp, category, place in rows
+        for cents, timestamp, category, place in rows
     ]
     return jsonify(transactions)
 
@@ -399,7 +400,7 @@ def search_transactions():
     elif query:
         cur = get_db().cursor()
         cur.execute("""
-            SELECT id, type, category, amount, timestamp, place, comment
+            SELECT id, type, category, amount_cents, timestamp, place, comment
             FROM transactions
             WHERE user_id = ?
               AND place IS NOT NULL

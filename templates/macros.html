@@ -9,14 +9,14 @@
 {% macro entry(e, show_category=false) %}
 <li>
   <button type="button" class="entry" data-entry data-id="{{ e.id }}" data-type="{{ e.type }}" data-category="{{ e.category }}"
-          data-amount="{{ '%.2f'|format(e.amount) }}" data-place="{{ e.place }}" data-comment="{{ e.comment }}"
+          data-amount="{{ e.cents|euros }}" data-place="{{ e.place }}" data-comment="{{ e.comment }}"
           data-date="{{ e.when.strftime('%Y-%m-%d') }}" data-time="{{ e.when.strftime('%H:%M') }}">
     {% if show_category %}<span class="dot {{ e.category|category_class(e.type) }}"></span>{% endif %}
     <span class="what"><b>{{ e.place or e.category|category_label(e.type) }}</b>
       {%- if show_category %}<small>{{ e.category|category_label(e.type) }}</small>{% endif %}
       {%- if e.comment %}<small>{{ e.comment }}</small>{% endif %}</span>
     {% if not show_category %}<small>{{ e.when.day }} {{ e.when.strftime('%b') }}</small>{% endif %}
-    <b class="sum">{{ '+' if e.type == 'income' and show_category }}{{ e.amount|money }}</b>
+    <b class="sum">{{ '+' if e.type == 'income' and show_category }}{{ e.cents|money }}</b>
   </button>
 </li>
 {% endmacro %}

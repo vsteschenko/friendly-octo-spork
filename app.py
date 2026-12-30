@@ -12,6 +12,7 @@ from logging.handlers import RotatingFileHandler
 from werkzeug.middleware.proxy_fix import ProxyFix
 from config import DevelopmentConfig, ProductionConfig
 from utils.categories import category_name, income_category_name
+from utils.money import format_cents
 
 app = Flask(__name__)
 # Trust exactly one proxy (nginx) for the client IP, scheme and host.
@@ -51,9 +52,12 @@ for handler in handlers:
 app.logger.setLevel(logging.INFO)
 
 @app.template_filter('money')
-def money(value):
-    """1234.5 -> 1 234.50 € (with non-breaking spaces)"""
-    return f"{abs(value or 0):,.2f} €".replace(',', ' ').replace(' ', '\u00a0')
+def money(cents):
+    """123450 -> 1 234.50 € (with non-breaking spaces, without the sign)"""
+    euros, rest = format_cents(abs(cents)).split('.')
+    return f"{int(euros):,}.{rest} €".replace(',', ' ').replace(' ', '\u00a0')
+
+app.add_template_filter(format_cents, 'euros')
 
 @app.template_filter('category_label')
 def category_label(category, tx_type='expense'):

@@ -15,7 +15,7 @@
   <li><a class="entry" href="{{ url_for('index', year=e.when.year, month=e.when.month, day=e.when.day) }}">
     <span class="dot {{ e.category|category_class(e.type) }}"></span>
     <span class="what"><b>{{ e.place }}</b><small>{{ e.when.day }} {{ e.when.strftime('%b %Y') }}, {{ e.category|category_label(e.type) }}</small>{% if e.comment %}<small>{{ e.comment }}</small>{% endif %}</span>
-    <b class="sum">{{ '+' if e.type == 'income' }}{{ e.amount|money }}</b></a></li>
+    <b class="sum">{{ '+' if e.type == 'income' }}{{ e.cents|money }}</b></a></li>
   {% endfor %}
 </ul>
 {% endif %}
