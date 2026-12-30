@@ -1,4 +1,5 @@
 -- Full database schema. Applied automatically on startup (see db.py).
+-- (db.py first upgrades databases that still store amounts as REAL euros.)
 -- Every statement uses IF NOT EXISTS, so running it on an existing database
 -- never changes or deletes existing tables or data.
 
@@ -18,7 +19,8 @@ CREATE TABLE IF NOT EXISTS users (
 CREATE TABLE IF NOT EXISTS transactions (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id INTEGER,
-    amount REAL,
+    -- euro cents, negative for expenses
+    amount_cents INTEGER NOT NULL CHECK (typeof(amount_cents) = 'integer'),
     timestamp TEXT,
     category TEXT,
     type TEXT,

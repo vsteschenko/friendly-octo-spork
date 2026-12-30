@@ -81,6 +81,14 @@ must contain `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`, and
 else (e.g. Cloudflare) may sit in front of nginx, otherwise `ProxyFix` in `app.py` needs
 adjusting.
 
+**Amounts are stored as whole euro cents** (`transactions.amount_cents`). A database from before
+this change is upgraded on the first request. The original is first copied next to it as
+`<name>.before-cents-<time>.db`; if anything doesn't add up, nothing is changed. To try it
+without changing anything: `python create_db.py --check`. To go back to an older version of
+the app, stop it and put that copy back in place of the database (entries added since then
+are lost). The copy holds personal data, including accounts deleted later, so remove it once
+you have checked that everything is fine.
+
 **Brevo API keys expire after 90 days without use.** If the app sends no emails for a
 long time, send yourself a password reset now and then, or the key has to be rotated.
 

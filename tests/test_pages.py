@@ -26,8 +26,8 @@ class PageTests(AppTestCase):
         self.client.post("/update_tx", data={
             "tx_id": 1, "type": "expense", "expense-category": "taxes", "place": "", "tx_time": "11:00",
             "comment": "", "amount": "7.5", "year": YEAR, "month": 4, "day": 5})
-        self.assertEqual(self.query("SELECT category, amount, timestamp FROM transactions"),
-                         [("taxes", -7.5, f"{YEAR}-04-05 11:00:00")])
+        self.assertEqual(self.query("SELECT category, amount_cents, timestamp FROM transactions"),
+                         [("taxes", -750, f"{YEAR}-04-05 11:00:00")])
 
     def test_huge_id_is_rejected(self):
         r = self.client.post("/update_tx", data={"tx_id": "9" * 30})
@@ -41,6 +41,18 @@ class PageTests(AppTestCase):
         self.assertIn(f"<h1>{both}</h1>", self.page(f"/?year={YEAR}&month=3"))
         self.assertIn(f"<h1>{both}</h1>", self.page(f"/annual_report?year={YEAR}"))
         self.assertIn(f"<h1>{one}</h1>", self.page(f"/?year={YEAR}&month=3&day=4"))
+
+    def test_spending_exactly_the_income_is_not_overspending(self):
+        self.add(amount="0.10")
+        self.add(amount="0.20")
+        self.add(type="income", amount="0.30", **{"income-category": "salary"})
+        html = self.page(f"/?year={YEAR}&month=3")
+        self.assertIn("<dt>Left</dt><dd>0.00\u00a0€</dd>", html)
+        self.assertNotIn("Overspent", html)
+
+    def test_edit_form_gets_the_amount_in_euros(self):
+        self.add(amount="1234.5")
+        self.assertIn('data-amount="1234.50"', self.page(f"/?year={YEAR}&month=3&day=4"))
 
     def test_day_tab_always_opens_today(self):
         today = datetime.now()

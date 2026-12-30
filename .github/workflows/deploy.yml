@@ -68,7 +68,13 @@ jobs:
             git reset --hard origin/main
             git clean -fd
 
-            docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+            docker compose -f docker-compose.yml -f docker-compose.prod.yml build
+            # Try the database upgrade on a copy in memory. If it fails, stop here:
+            # the running site and its data stay as they are. (</dev/null: otherwise
+            # this command would swallow the rest of the script.)
+            docker compose -f docker-compose.yml -f docker-compose.prod.yml run --rm -T --no-deps ledger \
+              python create_db.py --check < /dev/null
+            docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
             docker image prune -f
 
             docker compose -f docker-compose.yml -f docker-compose.prod.yml ps

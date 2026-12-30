@@ -1,15 +1,15 @@
-import math
 from datetime import datetime
 from utils.categories import category_name, income_category_name
+from utils.money import parse_cents
 
-MAX_AMOUNT = 1_000_000_000
+MAX_CENTS = 1_000_000_000 * 100
 
 
 def parse_transaction_form(form, year, month, day):
     """Validate the add/edit transaction form.
 
     Returns (data, None) on success or (None, error message) on failure.
-    `data` has: type, category, amount (negative for expenses), place, comment, timestamp.
+    `data` has: type, category, amount_cents (negative for expenses), place, comment, timestamp.
     """
     tx_type = form.get('type')
     if tx_type == 'expense':
@@ -24,12 +24,11 @@ def parse_transaction_form(form, year, month, day):
     if category not in allowed:
         return None, 'Select category'
 
-    try:
-        amount = float(form.get('amount', ''))
-    except ValueError:
+    cents = parse_cents(form.get('amount', ''))
+    if cents is None:
         return None, 'Invalid amount'
-    if not math.isfinite(amount) or amount <= 0 or amount > MAX_AMOUNT:
-        return None, 'Amount must be a positive number'
+    if not 0 < cents <= MAX_CENTS:
+        return None, 'Amount must be more than 0 and at most 1 000 000 000'
 
     place = form.get('place', '') or ''
     comment = form.get('comment', '') or ''
@@ -47,7 +46,7 @@ def parse_transaction_form(form, year, month, day):
     return {
         'type': tx_type,
         'category': category,
-        'amount': -amount if tx_type == 'expense' else amount,
+        'amount_cents': -cents if tx_type == 'expense' else cents,
         'place': place,
         'comment': comment,
         'timestamp': timestamp,
