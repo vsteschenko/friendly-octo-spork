@@ -1,0 +1,19 @@
+To: me@vsteschenko.me
+From: Ledger
+Subject: Verify your email
+<p>Hi!</p><p>Verify your email by clicking the link below:</p><a href="http://127.0.0.1:5001/verify?token=TOKEN">Verify Email</a>
+
+To: me@vsteschenko.me
+From: Slava
+Subject: Password Reset Request
+<p>Hi!</p><p>To reset your password, click the link below:</p><a href="http://127.0.0.1:5001/reset_password?token=TOKEN">Reset Password</a><p>If you did not ask for this, you can ignore this email.</p>
+
+To: me@vsteschenko.me
+From: Slava
+Subject: Ledger Delete Account Request
+<p>Hi!</p><p>You have requested to delete your account. This action is irreversible and will permanently remove all your data.</p><p>To confirm account deletion, click the link below:</p><a href="http://127.0.0.1:5001/delete_account?token=TOKEN">Delete account</a>
+
+To: me@vsteschenko.me
+From: Ledger
+Subject: You already have a Ledger account
+<p>Hi!</p><p>Someone tried to sign up for Ledger with this email, but you already have an account.</p><p><a href="http://127.0.0.1:5001/login">Log in</a> or, if you forgot your password, <a href="http://127.0.0.1:5001/forgot_password">reset it</a>.</p><p>If this wasn't you, you can ignore this email.</p>

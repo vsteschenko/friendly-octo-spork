@@ -1,0 +1,38 @@
+<!-- 200 verification_email.html -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#e9e4ff">
+  <title>Confirm email · Ledger</title>
+  <link rel="preload" href="/static/fonts/sora-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/static/app.css">
+  <link rel="apple-touch-icon" href="/static/apple-touch-icon.png" sizes="180x180">
+  <link rel="icon" href="/static/icon-32.png" type="image/png">
+  <link rel="icon" href="/static/icon.svg" sizes="any" type="image/svg+xml">
+  
+</head>
+<body class="auth">
+
+<main>
+  <a class="logo" href="/">Ledger</a>
+  <div class="deck"><div class="card white">
+
+<h1>Confirm your email</h1>
+<p>Enter the password you chose when you signed up.</p>
+<form method="post" action="/verify">
+  <input type="hidden" name="csrf_token" value="TOKEN">
+  <input type="hidden" name="token" value="TOKEN">
+  
+<label class="field"><span>Password</span><input type="password" name="password" autocomplete="current-password" required></label>
+
+  
+  <button class="btn">Confirm</button>
+</form>
+
+</div></div>
+</main>
+
+</body>
+</html>
