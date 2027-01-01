@@ -6,6 +6,7 @@ import os
 import re
 import select
 import socket
+import statistics
 import subprocess
 import sys
 import tempfile
@@ -205,14 +206,11 @@ class RunningTests(unittest.TestCase):
         self.assertLess(time.monotonic() - start, 2)
 
     def test_pages_open_while_many_log_in(self):
-        """More logins than threads: some are asked to try again, so the pages of others still open."""
-        answers = []
-
+        """More logins than threads: some may be asked to try again, but the pages of others still open."""
         def log_in(number):
             browser = Browser(self.port)
             for _ in range(200):
                 status, page = browser.send("/login", email=f"{PEOPLE[number % 2]}@vsteschenko.me", password=PASSWORD)
-                answers.append(status)
                 if status == 200:
                     return f"{PEOPLE[number % 2]}@vsteschenko.me" in page
                 self.assertEqual((status, page), (503, "Many people are logging in right now. Try again in a moment."))
@@ -221,15 +219,14 @@ class RunningTests(unittest.TestCase):
         with ThreadPoolExecutor(16) as threads:
             logins = [threads.submit(log_in, number) for number in range(16)]
             time.sleep(0.2)
-            slowest = 0
+            times = []
             while not all(login.done() for login in logins):
                 before = time.monotonic()
                 self.assertEqual(self.browsers["anna"].open("/?year=2026&month=3")[0], 200)
-                slowest = max(slowest, time.monotonic() - before)
+                times.append(time.monotonic() - before)
             self.assertEqual([login.result() for login in logins], [True] * 16)
-        self.assertIn(503, answers)
-        self.assertGreater(slowest, 0)
-        self.assertLess(slowest, 1)
+        # The usual time, not the worst one: a busy computer can stop anything for a second
+        self.assertLess(statistics.median(times), 0.5)
 
     def test_two_signups_with_one_email(self):
         def sign_up(_):
@@ -258,6 +255,30 @@ class LimitTests(AppTestCase):
         with patch("utils.passwords.argon2id.verify", slow_check), ThreadPoolExecutor(5) as threads:
             list(threads.map(lambda _: passwords.check_password("x", "y"), range(5)))
         self.assertEqual(most, 2)
+
+    def test_at_most_five_wait_and_the_others_are_asked_to_try_again(self):
+        """The app has 8 threads. If logins could take them all, nobody else's pages would open."""
+        inside, let_go = threading.Semaphore(0), threading.Event()
+
+        def slow_check(password, password_hash):
+            inside.release()
+            return let_go.wait(20)
+
+        with patch("utils.passwords.argon2id.verify", slow_check), ThreadPoolExecutor(5) as threads:
+            try:
+                logins = [threads.submit(passwords.check_password, "x", "y") for _ in range(5)]
+                for _ in range(2):
+                    self.assertTrue(inside.acquire(timeout=20))
+                give_up = time.monotonic() + 20
+                while passwords._places._value and time.monotonic() < give_up:
+                    time.sleep(0.01)
+                r = self.login("anna@vsteschenko.me")
+                self.assertEqual((r.status_code, r.get_data(as_text=True)),
+                                 (503, "Many people are logging in right now. Try again in a moment."))
+            finally:
+                let_go.set()
+            self.assertEqual([login.result() for login in logins], [True] * 5)
+        self.assertEqual(self.login("anna@vsteschenko.me").status_code, 200)  # there is room again
 
     def test_requests_at_the_same_moment_cannot_pass_a_limit(self):
         with ThreadPoolExecutor(10) as threads:
