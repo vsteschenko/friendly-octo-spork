@@ -1,5 +1,11 @@
 [
   {
+    "amount": -1.01,
+    "category": "grocery",
+    "place": "First minute of the year",
+    "timestamp": "2026-01-01 00:00:00"
+  },
+  {
     "amount": -5.05,
     "category": "grocery",
     "place": "Corner shop",
@@ -58,5 +64,23 @@
     "category": "grocery",
     "place": "Market",
     "timestamp": "2026-03-31 08:15:00"
+  },
+  {
+    "amount": -15.0,
+    "category": "grocery",
+    "place": "\u0141\u00f3d\u017a Market",
+    "timestamp": "2026-07-02 11:00:00"
+  },
+  {
+    "amount": -16.0,
+    "category": "grocery",
+    "place": "Back\\slash",
+    "timestamp": "2026-07-03 11:00:00"
+  },
+  {
+    "amount": -12.31,
+    "category": "grocery",
+    "place": "Last minute of the year",
+    "timestamp": "2026-12-31 23:59:00"
   }
 ]

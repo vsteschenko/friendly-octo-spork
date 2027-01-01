@@ -3,15 +3,15 @@ import os
 import re
 import subprocess
 import tempfile
-import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
+import pytest
 from flask import Response
 
 import emails
 from tests.base import PASSWORD, app
-from tests.look import EMAIL, SAVED, LookTestCase
+from tests.look import COMPARED, EMAIL, RENDERED, SAVED, LookTestCase
 
 WRONG = "wrongpassword1"
 
@@ -74,6 +74,7 @@ class AccountPagesTests(LookTestCase):
 
         self.check("signup", self.client.get("/signup"))
         self.check("signup-passwords-differ", sign_up(again=WRONG))
+        self.check("signup-something-missing", sign_up(email=""))
         self.check("signup-too-short", sign_up(password="short1"))
         self.check("signup-no-digit", sign_up(password="onlylettershere"))
         self.check("signup-invalid-email", sign_up(email="me@nowhere"))
@@ -94,11 +95,14 @@ class AccountPagesTests(LookTestCase):
         app.config["WTF_CSRF_ENABLED"] = True
         self.addCleanup(app.config.update, WTF_CSRF_ENABLED=False)
         self.check("login-out-of-date", self.login(EMAIL), 400)
+        self.check("other-page-out-of-date", self.post("/signup"), 400)
 
     def test_confirm_email(self):
         self.signup(EMAIL)
         link = f"/verify?token={self.last_token('verification')}"
-        self.check("confirm-email", self.client.get(link))
+        page = self.client.get(link)
+        self.check("confirm-email", page)
+        self.assertEqual(self.token_in(page.get_data(as_text=True)), self.last_token("verification"))
         self.check("confirm-email-wrong-password", self.verify(WRONG), 400)
         self.check("confirm-email-done", self.verify())
         self.check("confirm-email-bad-link", self.client.get(link), 404)
@@ -117,8 +121,12 @@ class AccountPagesTests(LookTestCase):
         self.check("forgot-password-too-many", self.post("/forgot_password", email=EMAIL))
 
         token = self.last_token("reset_password")
-        self.check("reset-password", self.client.get(f"/reset_password?token={token}"))
-        self.check("reset-password-differ", save(PASSWORD, WRONG))
+        page = self.client.get(f"/reset_password?token={token}")
+        self.check("reset-password", page)
+        self.assertEqual(self.token_in(page.get_data(as_text=True)), token)
+        again = save(PASSWORD, WRONG)  # the page with an error must keep the code too
+        self.assertEqual(self.token_in(again.get_data(as_text=True)), token)
+        self.check("reset-password-differ", again)
         self.check("reset-password-too-weak", save("onlylettershere"))
         self.check("reset-password-done", save("anotherpassword2"))
         self.check("reset-password-used-link", save("anotherpassword2"), 400)
@@ -152,16 +160,27 @@ class AccountPagesTests(LookTestCase):
         self.check("delete-account-last-step", self.client.get(f"/delete_account?token={token}"))
         self.check("delete-account-bad-link", self.client.get("/delete_account?token=made-up"), 400)
         self.check("delete-account-done", self.post("/delete_account", token=token))
+        self.check("delete-account-used-link", self.post("/delete_account", token=token), 400)
 
     def test_emails(self):
         sent = []
-        with patch("emails._send", side_effect=lambda *args: sent.append(args)), app.app_context():
+        # Without the background thread, up to the last step before Brevo
+        with patch("emails._send", emails._deliver), app.app_context(), \
+                patch("emails.sib_api_v3_sdk.TransactionalEmailsApi.send_transac_email",
+                      side_effect=lambda message, **kwargs: sent.append(message) or Mock(message_id="1")):
             emails.send_verification_email(EMAIL, "secret-code")
             emails.send_reset_password_email(EMAIL, "secret-code")
             emails.send_delete_account_email(EMAIL, "secret-code")
             emails.send_account_exists_email(EMAIL)
         self.check_text("emails", "\n".join(
-            f"To: {to}\nFrom: {sender}\nSubject: {subject}\n{body}\n" for to, subject, sender, body, _ in sent))
+            f"To: {m.to[0]['email']}\nFrom: {m.sender['name']} <{m.sender['email']}>\nSubject: {m.subject}\n{m.html_content}\n"
+            for m in sent))
+
+    def test_security_headers(self):
+        """The content security policy decides which styles and scripts a browser accepts."""
+        headers = self.client.get("/login").headers
+        self.check_text("headers", "".join(
+            f"{name}: {value}\n" for name, value in sorted(headers) if name not in ("Content-Length", "Set-Cookie")))
 
 
 class StaticFilesTests(LookTestCase):
@@ -216,13 +235,19 @@ class EntryPagesTests(LookTestCase):
         # % and _ stand for any letters today. Saved so that a change is a decision, not an accident.
         self.check("search-percent-sign", self.get("/search", q="10%"))
         self.check("search-underscore", self.get("/search", q="M_rket"))
+        # Letters outside A-Z must be typed in the same case, and a backslash is just a character.
+        self.check("search-other-alphabet", self.get("/search", q="łódź"))
+        self.check("search-backslash", self.get("/search", q="back\\s"))
 
     def test_search_shows_at_most_100(self):
-        for _ in range(101):
-            self.add("2026-07-01 10:00", "expense", "other", "1", "Bulk")
+        for number in range(100):
+            self.add("2026-07-01 10:00", "expense", "other", "1", "Bulk", f"Number {number}")
+        self.add("2026-06-30 10:00", "expense", "other", "1", "Bulk", "Entered last, but older")
         page = self.get("/search", q="bulk").get_data(as_text=True)
         self.assertIn("100 results for", page)
-        self.assertEqual(page.count('class="entry"'), 100)
+        # Newest first, and in the same minute the one entered last comes first. The older one is left out.
+        self.assertEqual(re.findall(r"<small>(Number \d+|Entered last[^<]*)</small>", page),
+                         [f"Number {number}" for number in reversed(range(100))])
 
     def test_messages_in_the_entry_form(self):
         good = {"type": "expense", "expense-category": "grocery", "amount": "5", "tx_time": "10:00",
@@ -249,13 +274,19 @@ class EntryPagesTests(LookTestCase):
                 self.assertEqual(self.client.get(url).headers.get("Location"), "/login")
 
 
-class NothingForgottenTests(unittest.TestCase):
-    def test_every_saved_file_is_compared(self):
-        source = Path(__file__).read_text()
-        self.assertEqual([path.name for path in SAVED.iterdir() if f'"{path.stem}"' not in source], [])
+# These two stay last in the file: they look at what the tests above have compared.
+@pytest.fixture
+def whole_file(request):
+    option = request.config.option
+    if option.keyword or option.lf or any("::" in arg for arg in request.config.args):
+        pytest.skip("only some of the tests were chosen")
 
-    def test_every_template_is_saved(self):
-        templates = {path.name: path.read_text() for path in Path(app.root_path, "templates").iterdir()}
-        saved = {path.read_text().split("\n", 1)[0].split()[2] for path in SAVED.glob("*.html")}
-        parts = set(re.findall(r'"([^"]+\.html)"', "".join(templates.values())))  # extended, included or imported
-        self.assertEqual(set(templates) - saved - parts, set())
+
+def test_every_saved_file_was_compared(whole_file):
+    assert {path.name for path in SAVED.iterdir() if not path.name.startswith(".")} - COMPARED == set()
+
+
+def test_every_template_was_compared(whole_file):
+    templates = {path.name: path.read_text() for path in Path(app.root_path, "templates").glob("*.html")}
+    parts = set(re.findall(r'"([^"]+\.html)"', "".join(templates.values())))  # extended, included or imported
+    assert set(templates) - RENDERED - parts == set()
