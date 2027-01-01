@@ -9,7 +9,7 @@ def parse_transaction_form(form, year, month, day):
     """Validate the add/edit transaction form.
 
     Returns (data, None) on success or (None, error message) on failure.
-    `data` has: type, category, amount_cents (negative for expenses), place, comment, timestamp.
+    `data` has: type, category, amount_cents (negative for expenses), place, comment, occurred_at.
     """
     tx_type = form.get('type')
     if tx_type == 'expense':
@@ -39,7 +39,7 @@ def parse_transaction_form(form, year, month, day):
 
     try:
         hour, minute = map(int, form.get('tx_time', '').split(':'))
-        timestamp = datetime(year, month, day, hour, minute).strftime('%Y-%m-%d %H:%M:%S')
+        occurred_at = datetime(year, month, day, hour, minute)
     except (ValueError, TypeError):
         return None, 'Invalid date or time'
 
@@ -49,5 +49,5 @@ def parse_transaction_form(form, year, month, day):
         'amount_cents': -cents if tx_type == 'expense' else cents,
         'place': place,
         'comment': comment,
-        'timestamp': timestamp,
+        'occurred_at': occurred_at,
     }, None

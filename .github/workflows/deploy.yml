@@ -14,6 +14,16 @@ jobs:
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:14  # the version on the server
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 127.0.0.1:5432:5432
+        options: --health-cmd "pg_isready -h 127.0.0.1" --health-interval 2s --health-retries 30
+    env:
+      TEST_DATABASE_URL: host=127.0.0.1 user=postgres
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -43,13 +53,38 @@ jobs:
             -t "ghcr.io/$GITHUB_REPOSITORY:$GITHUB_SHA" .
       - name: Start it the way the server does
         run: |
-          docker run -d --name ledger --read-only --tmpfs /tmp --tmpfs /data:uid=10001 --cap-drop ALL \
-            --security-opt no-new-privileges -p 127.0.0.1:8001:5000 \
-            -e SECRET_KEY=only-for-this-check -e DATABASE=/data/ledger.db "ghcr.io/$GITHUB_REPOSITORY:$GITHUB_SHA"
-          curl -fsS --retry 20 --retry-delay 1 --retry-all-errors -o /dev/null http://127.0.0.1:8001/login \
-            || { docker logs ledger; exit 1; }
-          docker exec ledger python create_db.py
-          docker exec ledger python create_db.py --check
+          image="ghcr.io/$GITHUB_REPOSITORY:$GITHUB_SHA"
+          # PostgreSQL is reachable only through its socket. It has no passwords: it asks the system
+          # which user is calling, and lets user 10001 be the app and user 10002 change the tables.
+          docker run -d --name postgres -v socket:/var/run/postgresql -e POSTGRES_HOST_AUTH_METHOD=trust postgres:14
+          timeout 60 sh -c 'until docker exec postgres pg_isready -q -h 127.0.0.1; do sleep 1; done'
+          docker exec postgres useradd --uid 10001 ledger
+          docker exec postgres useradd --uid 10002 ledger-migrate
+          docker exec postgres psql -qU postgres -c "CREATE DATABASE ledger TEMPLATE template0 ENCODING 'UTF8' LC_COLLATE 'C' LC_CTYPE 'C.UTF-8'"
+          docker exec -i postgres psql -qU postgres -d ledger -v ON_ERROR_STOP=1 < migrations/roles.sql
+          docker exec -i -u postgres postgres sh -c 'cat > "$PGDATA/pg_ident.conf"' <<'END'
+          ledger  ledger          ledger_app
+          ledger  ledger-migrate  ledger_owner
+          END
+          docker exec -i -u postgres postgres sh -c 'cat > "$PGDATA/pg_hba.conf"' <<'END'
+          local  all     postgres  peer
+          local  ledger  all       peer map=ledger
+          END
+          docker exec -u postgres postgres psql -qc "SELECT pg_reload_conf()"
+
+          run="--read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges -v socket:/var/run/postgresql"
+          address="host=/var/run/postgresql dbname=ledger user"
+          docker run --rm $run --user 10002 -e DATABASE_URL="$address=ledger_owner" "$image" python migrate.py
+          if docker run --rm $run -e DATABASE_URL="$address=ledger_owner" "$image" python migrate.py; then
+            echo "The app must not be able to change the tables"; exit 1
+          fi
+          docker run -d --name ledger $run -p 127.0.0.1:8001:5000 \
+            -e SECRET_KEY=only-for-this-check -e DATABASE_URL="$address=ledger_app" "$image"
+          for page in healthz login; do
+            curl -fsS --retry 20 --retry-delay 1 --retry-all-errors -o /dev/null "http://127.0.0.1:8001/$page" \
+              || { docker logs ledger; exit 1; }
+          done
+          test "$(docker inspect -f '{{index .Config.Labels "me.ledger.database"}}' "$image")" = postgres
           # Emails go to Brevo over HTTPS, which needs the system's list of trusted certificates.
           docker exec ledger python -c "import ssl; assert ssl.create_default_context().cert_store_stats()['x509_ca'] > 50"
       # Only the commit id is used as a tag, so a deploy can't pick up something else.

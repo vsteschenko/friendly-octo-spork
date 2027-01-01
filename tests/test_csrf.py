@@ -55,4 +55,4 @@ class CsrfTests(AppTestCase):
         response = self.client.post("/", data={}, headers={"Accept": "application/json"})
         self.assertEqual(response.status_code, 400)
         self.assertIn("Reload the page", response.get_json()["error"])
-        self.assertEqual(self.query("SELECT COUNT(*) FROM transactions")[0][0], 0)
+        self.assertEqual(self.query("SELECT COUNT(*) FROM entries")[0][0], 0)

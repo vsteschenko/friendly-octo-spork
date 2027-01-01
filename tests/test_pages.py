@@ -26,7 +26,7 @@ class PageTests(AppTestCase):
         self.client.post("/update_tx", data={
             "tx_id": 1, "type": "expense", "expense-category": "taxes", "place": "", "tx_time": "11:00",
             "comment": "", "amount": "7.5", "year": YEAR, "month": 4, "day": 5})
-        self.assertEqual(self.query("SELECT category, amount_cents, timestamp FROM transactions"),
+        self.assertEqual(self.query("SELECT category, amount_cents, occurred_at::text FROM entries"),
                          [("taxes", -750, f"{YEAR}-04-05 11:00:00")])
 
     def test_huge_id_is_rejected(self):

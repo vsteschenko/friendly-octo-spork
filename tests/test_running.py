@@ -1,0 +1,262 @@
+"""Ledger as it runs on the server: real gunicorn, several people at once, a database that goes away."""
+import http.client
+import http.cookiejar
+import json
+import os
+import re
+import select
+import socket
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import unittest
+import urllib.error
+import urllib.parse
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from unittest.mock import patch
+
+import bcrypt
+import psycopg
+from psycopg.conninfo import conninfo_to_dict, make_conninfo
+
+import migrate
+from store import limits
+from tests import pg
+from tests.base import AppTestCase  # first: it prepares the database for the app
+from CRUD.user import check_password
+
+NAME = f"{pg.DATABASE}_running"
+PASSWORD = "goodpassword1"
+PEOPLE = ("anna", "boris")
+
+
+class Cable:
+    """Sits between Ledger and PostgreSQL, so the tests can pull the plug."""
+
+    def __init__(self, folder):
+        self.path = f"{folder}/.s.PGSQL.5432"
+        self.open = []
+        self.plug_in()
+
+    def plug_in(self):
+        self.listener = socket.socket(socket.AF_UNIX)
+        self.listener.bind(self.path)
+        self.listener.listen(20)
+        threading.Thread(target=self._accept, args=(self.listener,), daemon=True).start()
+
+    def _accept(self, listener):
+        target = conninfo_to_dict(pg.admin_url())
+        while True:
+            try:
+                here = listener.accept()[0]
+            except OSError:
+                return
+            host, port = target["host"], int(target.get("port", 5432))
+            if host.startswith("/"):
+                there = socket.socket(socket.AF_UNIX)
+                there.connect(f"{host}/.s.PGSQL.{port}")
+            else:
+                there = socket.create_connection((host, port))
+            self.open += [here, there]
+            threading.Thread(target=self._copy, args=(here, there), daemon=True).start()
+
+    @staticmethod
+    def _copy(here, there):
+        try:
+            while True:
+                for source in select.select([here, there], [], [])[0]:
+                    data = source.recv(65536)
+                    if not data:
+                        return
+                    (there if source is here else here).sendall(data)
+        except (OSError, ValueError):
+            pass
+        finally:
+            for end in (here, there):
+                end.close()
+
+    def cut(self):
+        """Every open connection breaks, as when PostgreSQL restarts."""
+        for end in self.open:
+            try:
+                end.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
+        self.open = []
+
+    def unplug(self):
+        self.listener.shutdown(socket.SHUT_RDWR) if sys.platform == "linux" else None
+        self.listener.close()
+        os.unlink(self.path)
+        self.cut()
+
+
+class Browser:
+    def __init__(self, port):
+        self.address = f"http://127.0.0.1:{port}"
+        self.opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+
+    def open(self, path, **form):
+        data = urllib.parse.urlencode(form).encode() if form else None
+        try:
+            with self.opener.open(self.address + path, data, timeout=30) as response:
+                return response.status, response.read().decode()
+        except urllib.error.HTTPError as error:
+            with error:
+                return error.code, error.read().decode()
+
+    def send(self, path, **form):
+        """Open the page and submit its form."""
+        token = re.search(r'name="csrf_token" value="([^"]+)"', self.open(path)[1]).group(1)
+        return self.open(path, csrf_token=token, **form)
+
+
+class RunningTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        pg.create_database(NAME)
+        with psycopg.connect(pg.url("ledger_owner", NAME)) as con:
+            migrate.migrate(con)
+        password = bcrypt.hashpw(PASSWORD.encode(), bcrypt.gensalt(12)).decode()
+        with psycopg.connect(pg.admin_url(NAME)) as con:
+            for name in PEOPLE:
+                con.execute("""WITH person AS (INSERT INTO users(email, password_hash, is_verified) VALUES (%s, %s, true) RETURNING id)
+                               INSERT INTO entries(user_id, amount_cents, occurred_at, category, type, place)
+                               SELECT id, -100, timestamp '2026-01-15 10:00' + n * interval '1 day', 'grocery', 'expense', %s
+                               FROM person, generate_series(0, 89) n""", (f"{name}@vsteschenko.me", password, f"Shop of {name}"))
+
+        folder = tempfile.TemporaryDirectory(prefix="ledger-run-", dir="/tmp")
+        cls.addClassCleanup(folder.cleanup)
+        cls.cable = Cable(folder.name)
+        with socket.socket() as free:
+            free.bind(("127.0.0.1", 0))
+            cls.port = free.getsockname()[1]
+        command = json.loads(re.search(r"^CMD (\[.*\])$", (pg.ROOT / "Dockerfile").read_text(), re.M).group(1))
+        command[command.index("-b") + 1] = f"127.0.0.1:{cls.port}"
+        cls.log = open(f"{folder.name}/log", "w+")
+        cls.addClassCleanup(cls.log.close)
+        address = make_conninfo(host=folder.name, user="ledger_app", dbname=NAME)
+        cls.server = subprocess.Popen([str(Path(sys.executable).parent / command[0]), *command[1:]], cwd=pg.ROOT,
+                                      stdout=cls.log, stderr=subprocess.STDOUT,
+                                      env={**os.environ, "DATABASE_URL": address, "FLASK_ENV": "development", "BCRYPT_ROUNDS": "12"})
+        cls.addClassCleanup(cls.server.wait)
+        cls.addClassCleanup(cls.server.terminate)
+        for _ in range(100):
+            try:
+                if Browser(cls.port).open("/healthz") == (200, "ok"):
+                    break
+            except (urllib.error.URLError, http.client.HTTPException, OSError):
+                pass
+            time.sleep(0.1)
+        else:
+            cls.log.seek(0)
+            raise RuntimeError(f"Ledger did not start:\n{cls.log.read()}")
+        cls.browsers = {name: cls.log_in(name) for name in PEOPLE}
+
+    @classmethod
+    def log_in(cls, name):
+        browser = Browser(cls.port)
+        status, page = browser.send("/login", email=f"{name}@vsteschenko.me", password=PASSWORD)
+        assert status == 200 and f"{name}@vsteschenko.me" in page, page[:500]
+        return browser
+
+    def test_people_never_see_each_other(self):
+        pages = ("/?year=2026&month=3", "/?year=2026&month=3&day=4", "/search?q=shop",
+                 "/transactions_by_categories_year?category=grocery&year=2026")
+        # On a Mac the month page is slow here: strftime takes 0.7 ms in a forked process (Linux: 0.004 ms)
+
+        def visit(number):
+            name, other = PEOPLE if number % 2 else PEOPLE[::-1]
+            status, page = self.browsers[name].open(pages[number // 2 % len(pages)])
+            return status, f"Shop of {name}" in page, f"Shop of {other}" in page
+
+        with ThreadPoolExecutor(8) as threads:
+            self.assertEqual(set(threads.map(visit, range(200))), {(200, True, False)})
+
+    def test_postgresql_restarts(self):
+        for _ in range(3):
+            self.cable.cut()
+            self.assertEqual(self.browsers["anna"].open("/?year=2026&month=3")[0], 200)
+
+    def test_postgresql_is_down_for_a_while(self):
+        self.cable.unplug()
+        try:
+            start = time.monotonic()
+            with ThreadPoolExecutor(2) as threads:
+                health = threads.submit(Browser(self.port).open, "/healthz")
+                answer = self.browsers["anna"].open("/")
+            self.assertEqual(answer, (503, "Ledger is not available right now. Try again in a minute."))
+            self.assertEqual(health.result()[0], 503)
+            self.assertLess(time.monotonic() - start, 8)
+            self.assertEqual(Browser(self.port).open("/login")[0], 200)  # needs no database
+            time.sleep(2)
+        finally:
+            self.cable.plug_in()
+        # Back at once, not after a pause that grew while the database was away
+        start = time.monotonic()
+        self.assertEqual(self.browsers["anna"].open("/")[0], 200)  # still signed in
+        self.assertLess(time.monotonic() - start, 2)
+
+    def test_pages_open_while_others_log_in(self):
+        with ThreadPoolExecutor(7) as threads:
+            start = time.monotonic()
+            logins = [threads.submit(self.log_in, PEOPLE[number % 2]) for number in range(7)]
+            time.sleep(0.2)
+            slowest = 0
+            while not all(login.done() for login in logins):
+                before = time.monotonic()
+                self.assertEqual(self.browsers["anna"].open("/?year=2026&month=3")[0], 200)
+                slowest = max(slowest, time.monotonic() - before)
+            total = time.monotonic() - start
+            for login in logins:
+                login.result()
+        self.assertGreater(slowest, 0)
+        self.assertLess(slowest, 1, f"the logins took {total:.1f} s")
+
+    def test_two_signups_with_one_email(self):
+        def sign_up(_):
+            return Browser(self.port).send("/signup", email="twice@vsteschenko.me", password=PASSWORD, confirm_password=PASSWORD)[0]
+
+        with ThreadPoolExecutor(4) as threads:
+            self.assertEqual(list(threads.map(sign_up, range(4))), [200] * 4)
+        with psycopg.connect(pg.admin_url(NAME)) as con:
+            self.assertEqual(con.execute("SELECT count(*) FROM users WHERE email = 'twice@vsteschenko.me'").fetchone(), (1,))
+
+
+class LimitTests(AppTestCase):
+    def test_at_most_two_passwords_are_checked_at_once(self):
+        running, most, lock = 0, 0, threading.Lock()
+
+        def slow_check(password, password_hash):
+            nonlocal running, most
+            with lock:
+                running += 1
+                most = max(most, running)
+            time.sleep(0.05)
+            with lock:
+                running -= 1
+            return True
+
+        with patch("CRUD.user.bcrypt.checkpw", slow_check), ThreadPoolExecutor(8) as threads:
+            list(threads.map(lambda _: check_password("x", "y"), range(8)))
+        self.assertEqual(most, 2)
+
+    def test_requests_at_the_same_moment_cannot_pass_a_limit(self):
+        with ThreadPoolExecutor(10) as threads:
+            blocked = list(threads.map(lambda _: limits.hit("test", "key", limit=3, window_seconds=60), range(20)))
+        self.assertEqual(blocked.count(False), 3)
+
+
+class WhereSqlLivesTests(unittest.TestCase):
+    def test_only_in_store_and_migrations(self):
+        files = subprocess.run(["git", "ls-files", "-co", "--exclude-standard", "*.py"], cwd=pg.ROOT, check=True, capture_output=True, text=True)
+        for name in files.stdout.split():
+            if name.startswith(("store/", "tests/")) or name in ("migrate.py", "move_data.py") or not (pg.ROOT / name).exists():
+                continue
+            found = re.search(r"\.execute\(|\b(SELECT|INSERT INTO|DELETE FROM|UPDATE) \w", (pg.ROOT / name).read_text())
+            if name != "health.py":  # only asks whether the database answers
+                self.assertIsNone(found, name)

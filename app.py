@@ -2,7 +2,7 @@ from dotenv import load_dotenv
 # Load .env before importing config, which reads environment variables.
 load_dotenv()
 
-from flask import Flask, g
+from flask import Flask
 from flask.logging import default_handler
 import os
 import re
@@ -27,6 +27,8 @@ else:
 
 if not app.config.get("SECRET_KEY"):
     raise RuntimeError("SECRET_KEY is not set. Add it to your .env / env file.")
+if not os.getenv("DATABASE_URL"):
+    raise RuntimeError("DATABASE_URL is not set. See README, \"Running locally\".")
 
 EMAIL_RE = re.compile(r"([A-Za-z0-9._%+-]{1,2})[A-Za-z0-9._%+-]*@([A-Za-z0-9.-]+\.[A-Za-z]{2,})")
 
@@ -75,11 +77,7 @@ def category_class(category, tx_type='expense'):
 def template_globals():
     return {'now': date.today, 'expense_categories': category_name, 'income_categories': income_category_name}
 
-@app.teardown_appcontext
-def close_connection(exception):
-    db = getattr(g, '_database', None)
-    if db is not None:
-        db.close()
-
+# health.py first: its checks run before anything reads the request
+import health
 from CRUD import user, transactions
 import security

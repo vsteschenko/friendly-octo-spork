@@ -1,24 +1,22 @@
-import os
 import re
-import sqlite3
-import tempfile
 import unittest
-from contextlib import closing
 from unittest.mock import patch
+
+import psycopg
 
 import tests.conftest  # noqa: F401  (sets env vars before the app is imported)
 from app import app
+from tests import pg
 
 PASSWORD = "goodpassword1"
 
 
 class AppTestCase(unittest.TestCase):
-    """Fresh database and test client for every test. Emails are captured, not sent."""
+    """Empty database and a fresh test client for every test. Emails are captured, not sent."""
 
     def setUp(self):
-        fd, self.db_path = tempfile.mkstemp(suffix=".db")
-        os.close(fd)
-        app.config.update(DATABASE=self.db_path, TESTING=True, WTF_CSRF_ENABLED=False)
+        pg.empty()
+        app.config.update(TESTING=True, WTF_CSRF_ENABLED=False)
         self.client = app.test_client()
         self.sent = []  # (kind, email, token)
         self._patches = [
@@ -33,15 +31,13 @@ class AppTestCase(unittest.TestCase):
     def tearDown(self):
         for p in self._patches:
             p.stop()
-        os.unlink(self.db_path)
 
     # helpers
     def query(self, sql, *args):
-        con = sqlite3.connect(self.db_path)
-        try:
-            return con.execute(sql, args).fetchall()
-        finally:
-            con.close()
+        """Runs as an administrator, so it sees the rows of everyone."""
+        with psycopg.connect(pg.admin_url(pg.DATABASE)) as con:
+            result = con.execute(sql, args)
+            return result.fetchall() if result.description else None
 
     def signup(self, email, password=PASSWORD, client=None, ip="10.0.0.1"):
         return (client or self.client).post(
@@ -62,10 +58,9 @@ class AppTestCase(unittest.TestCase):
 
     def add_old_entry(self, email, amount_cents, timestamp, category, type, place, comment):
         """An entry from before the form checked everything, so it has to go straight into the database."""
-        with closing(sqlite3.connect(self.db_path)) as con, con:
-            con.execute("""INSERT INTO transactions(user_id, amount_cents, timestamp, category, type, place, comment)
-                           SELECT id, ?, ?, ?, ?, ?, ? FROM users WHERE email = ?""",
-                        (amount_cents, timestamp, category, type, place, comment, email))
+        self.query("""INSERT INTO entries(user_id, amount_cents, occurred_at, category, type, place, comment)
+                      SELECT id, %s, %s, %s, %s, %s, %s FROM users WHERE email = %s""",
+                   amount_cents, timestamp, category, type, place, comment, email)
 
     def last_token(self, kind):
         return [t for k, _, t in self.sent if k == kind][-1]
