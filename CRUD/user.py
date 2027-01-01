@@ -1,52 +1,15 @@
 from flask import g, request, render_template, redirect, url_for, session
 from app import app
-import os, bcrypt, threading
-from contextlib import contextmanager
-from dotenv import load_dotenv
 from emails import send_delete_account_email, send_reset_password_email, send_verification_email, send_account_exists_email
 from store import limits, sessions, users
 from tokens import password_fingerprint
-from utils.utils import email_validator, get_client_ip, password_validator
-
-load_dotenv()
-
-BCRYPT_ROUNDS = int(os.getenv("BCRYPT_ROUNDS", "12"))
-# Passwords are slow to check on purpose. Two at once at most, so that other pages keep loading.
-_hashing = threading.BoundedSemaphore(2)
-# Waiting for a turn takes up one of the 8 threads, so only a few may wait and the rest is asked to try again.
-_places = threading.BoundedSemaphore(5)
-
-
-class TooManyLogins(Exception):
-    pass
-
-
-@contextmanager
-def _turn_to_hash():
-    if not _places.acquire(blocking=False):
-        raise TooManyLogins
-    try:
-        with _hashing:
-            yield
-    finally:
-        _places.release()
+from utils.passwords import TooManyLogins, check_password, hash_password, is_old, password_problem
+from utils.utils import email_validator, get_client_ip
 
 
 @app.errorhandler(TooManyLogins)
 def too_many_logins(error):
     return "Many people are logging in right now. Try again in a moment.", 503, {'Retry-After': '2'}
-
-
-
-def hash_password(password):
-    with _turn_to_hash():
-        return bcrypt.hashpw(password.encode('utf-8'), bcrypt.gensalt(rounds=BCRYPT_ROUNDS)).decode()
-
-
-def check_password(password, password_hash):
-    # bcrypt only reads the first 72 bytes. Cut explicitly so older, longer passwords keep working.
-    with _turn_to_hash():
-        return bcrypt.checkpw(password.encode('utf-8')[:72], password_hash.encode())
 
 
 # Keeps login timing the same for unknown emails.
@@ -83,8 +46,8 @@ def signup():
             error = "Passwords don't match"
             return render_template("signup.html", error=error)
 
-        ok, error = password_validator(password)
-        if not ok:
+        error = password_problem(password, email)
+        if error:
             return render_template("signup.html", error=error)
 
         if not email_validator(email):
@@ -108,6 +71,20 @@ def signup():
         # can't be used to find out who has an account.
         return redirect(url_for('login', check_email=1))
     return render_template('signup.html')
+
+
+def convert_password(user, password):
+    """Store a correct old password the new way. Returns the account as it is now, or None if this password
+    stopped being the right one meanwhile."""
+    try:
+        new_hash = hash_password(password)
+    except TooManyLogins:
+        return user  # next time
+    if users.convert_password(user["id"], user["password_hash"], new_hash):
+        return {**user, "password_hash": new_hash}
+    # Changed or converted by another request a moment ago
+    user = users.by_email(user["email"])
+    return user if user and check_password(password, user["password_hash"]) else None
 
 
 @app.route('/login', methods=['GET', 'POST'])
@@ -139,7 +116,11 @@ def login():
             limits.record_login(email, ip, success=False)
             return render_template('login.html', error="Invalid email or password")
 
-        if not check_password(password, user["password_hash"]):
+        correct = check_password(password, user["password_hash"])
+        if correct and is_old(user["password_hash"]):
+            user = convert_password(user, password)
+            correct = user is not None
+        if not correct:
             app.logger.warning(f'Failed login attempt - Wrong password. Email: {email}')
             limits.record_login(email, ip, success=False)
             return render_template('login.html', error="Invalid email or password")
@@ -223,8 +204,8 @@ def change_password():
         if new_password != confirm_password:
             return render_template('change_password.html', error="New passwords do not match")
 
-        ok, error = password_validator(new_password)
-        if not ok:
+        error = password_problem(new_password, email)
+        if error:
             return render_template("change_password.html", error=error)
 
         new_hash = hash_password(new_password)
@@ -275,12 +256,16 @@ def reset_password():
         if new_password != confirm_password:
             return render_template('reset_password.html', token=token, error="Passwords do not match")
 
-        ok, error = password_validator(new_password)
-        if not ok:
+        # Look first: checking a made-up code must not cost a slow password hash.
+        user = users.by_code(token, "reset")
+        if not user:
+            return "Invalid or expired token", 400
+
+        error = password_problem(new_password, user["email"])
+        if error:
             return render_template("reset_password.html", token=token, error=error)
 
-        # Look first: checking a made-up code must not cost a slow password hash.
-        if not users.by_code(token, "reset") or not users.reset_password(token, hash_password(new_password)):
+        if not users.reset_password(token, hash_password(new_password)):
             return "Invalid or expired token", 400
         return render_template('reset_password.html', success="Password changed successfully")
     return render_template('reset_password.html', token=token)

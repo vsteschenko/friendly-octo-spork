@@ -19,7 +19,6 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest.mock import patch
 
-import bcrypt
 import psycopg
 from psycopg.conninfo import conninfo_to_dict, make_conninfo
 
@@ -27,7 +26,8 @@ import migrate
 from store import limits
 from tests import pg
 from tests.base import AppTestCase  # first: it prepares the database for the app
-from CRUD.user import check_password
+from tests.conftest import REAL_COST
+from utils import passwords
 
 NAME = f"{pg.DATABASE}_running"
 PASSWORD = "goodpassword1"
@@ -121,7 +121,8 @@ class RunningTests(unittest.TestCase):
         pg.create_database(NAME)
         with psycopg.connect(pg.url("ledger_owner", NAME)) as con:
             migrate.migrate(con)
-        password = bcrypt.hashpw(PASSWORD.encode(), bcrypt.gensalt(12)).decode()
+        with patch.multiple(passwords, PASSES=REAL_COST[0], MEMORY=REAL_COST[1]):
+            password = passwords.hash_password(PASSWORD)
         with psycopg.connect(pg.admin_url(NAME)) as con:
             for name in PEOPLE:
                 con.execute("""WITH person AS (INSERT INTO users(email, password_hash, is_verified) VALUES (%s, %s, true) RETURNING id)
@@ -142,7 +143,7 @@ class RunningTests(unittest.TestCase):
         address = make_conninfo(host=folder.name, user="ledger_app", dbname=NAME)
         cls.server = subprocess.Popen([str(Path(sys.executable).parent / command[0]), *command[1:]], cwd=pg.ROOT,
                                       stdout=cls.log, stderr=subprocess.STDOUT,
-                                      env={**os.environ, "DATABASE_URL": address, "FLASK_ENV": "development", "BCRYPT_ROUNDS": "12"})
+                                      env={**os.environ, "DATABASE_URL": address, "FLASK_ENV": "development"})
         cls.addClassCleanup(cls.server.wait)
         cls.addClassCleanup(cls.server.terminate)
         for _ in range(100):
@@ -252,8 +253,8 @@ class LimitTests(AppTestCase):
                 running -= 1
             return True
 
-        with patch("CRUD.user.bcrypt.checkpw", slow_check), ThreadPoolExecutor(5) as threads:
-            list(threads.map(lambda _: check_password("x", "y"), range(5)))
+        with patch("utils.passwords.argon2id.verify", slow_check), ThreadPoolExecutor(5) as threads:
+            list(threads.map(lambda _: passwords.check_password("x", "y"), range(5)))
         self.assertEqual(most, 2)
 
     def test_requests_at_the_same_moment_cannot_pass_a_limit(self):

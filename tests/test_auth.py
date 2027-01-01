@@ -1,9 +1,8 @@
 from unittest.mock import patch
 
-import bcrypt
-
 from tests.base import AppTestCase, PASSWORD, app
 from tokens import hash_token
+from utils import passwords
 
 
 class SignupTests(AppTestCase):
@@ -58,14 +57,14 @@ class SignupTests(AppTestCase):
     def test_signup_while_the_password_is_being_checked(self):
         """The account must not be confirmed with a password its owner never typed."""
         self.signup("victim@vsteschenko.me", password=PASSWORD, ip="1.2.3.4")
-        real_check = bcrypt.checkpw
+        real_check = passwords.check_password
 
         def check_then_attack(*args):
             result = real_check(*args)
             self.signup("victim@vsteschenko.me", password="attackerpass9", ip="6.6.6.6")
             return result
 
-        with patch("CRUD.user.bcrypt.checkpw", check_then_attack):
+        with patch("CRUD.user.check_password", check_then_attack):
             self.assertEqual(self.verify(PASSWORD).status_code, 400)
         self.assertEqual(self.query("SELECT is_verified FROM users")[0][0], False)
 
@@ -193,7 +192,7 @@ class StaleSessionTests(AppTestCase):
 
 class HardeningTests(AppTestCase):
     def test_unknown_email_costs_a_password_check(self):
-        with patch("CRUD.user.bcrypt.checkpw", wraps=bcrypt.checkpw) as check:
+        with patch("utils.passwords.argon2id.verify", wraps=passwords.argon2id.verify) as check:
             r = self.login("nobody@vsteschenko.me")
         self.assertIn("Invalid email or password", r.get_data(as_text=True))
         self.assertEqual(check.call_count, 1)

@@ -3,7 +3,6 @@ import sys
 
 # Settings must exist before the app is imported.
 os.environ.setdefault("SECRET_KEY", "test-secret")
-os.environ.setdefault("BCRYPT_ROUNDS", "4")  # fast hashing in tests
 os.environ.setdefault("FLASK_ENV", "development")
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
@@ -12,6 +11,11 @@ import psycopg  # noqa: E402
 
 import migrate  # noqa: E402
 from tests import pg  # noqa: E402
+from utils import passwords  # noqa: E402
+
+# Fast hashing in tests. test_passwords.py and test_running.py use the real settings.
+REAL_COST = passwords.PASSES, passwords.MEMORY
+passwords.PASSES, passwords.MEMORY = 1, 8192
 
 pg.create_database()
 with psycopg.connect(pg.url("ledger_owner")) as con:

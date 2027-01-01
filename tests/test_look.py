@@ -76,7 +76,7 @@ class AccountPagesTests(LookTestCase):
         self.check("signup-passwords-differ", sign_up(again=WRONG))
         self.check("signup-something-missing", sign_up(email=""))
         self.check("signup-too-short", sign_up(password="short1"))
-        self.check("signup-no-digit", sign_up(password="onlylettershere"))
+        self.check("signup-leaked-password", sign_up(password="password123"))
         self.check("signup-invalid-email", sign_up(email="me@nowhere"))
         for number in range(5):
             self.assertEqual(sign_up(email=f"me{number}@vsteschenko.me").status_code, 302)
@@ -127,7 +127,7 @@ class AccountPagesTests(LookTestCase):
         again = save(PASSWORD, WRONG)  # the page with an error must keep the code too
         self.assertEqual(self.token_in(again.get_data(as_text=True)), token)
         self.check("reset-password-differ", again)
-        self.check("reset-password-too-weak", save("onlylettershere"))
+        self.check("reset-password-too-weak", save("password123"))
         self.check("reset-password-done", save("anotherpassword2"))
         self.check("reset-password-used-link", save("anotherpassword2"), 400)
         self.check("reset-password-no-code", self.client.get("/reset_password"), 400)
@@ -141,7 +141,7 @@ class AccountPagesTests(LookTestCase):
         self.check("change-password", self.client.get("/change_password"))
         self.check("change-password-wrong", change(current=WRONG))
         self.check("change-password-differ", change(again=WRONG))
-        self.check("change-password-too-weak", change(new="onlylettershere"))
+        self.check("change-password-too-weak", change(new="password123"))
         self.check("change-password-done", change())
         for _ in range(4):
             change(current=WRONG)

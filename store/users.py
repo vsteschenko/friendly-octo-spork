@@ -61,6 +61,13 @@ def confirm_email(user_id, password_hash):
     return True
 
 
+def convert_password(user_id, old_hash, new_hash):
+    """The same password, stored another way. Returns False if it was changed meanwhile."""
+    with transaction() as con:
+        return con.execute("UPDATE users SET password_hash = %s WHERE id = %s AND password_hash = %s",
+                           (new_hash, user_id, old_hash)).rowcount == 1
+
+
 def set_password(user_id, password_hash):
     """Also cancels a reset link that is still waiting in someone's inbox."""
     with transaction() as con:

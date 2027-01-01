@@ -1,7 +1,5 @@
 from datetime import datetime, timedelta, timezone
 
-import bcrypt
-
 from tests.base import AppTestCase, PASSWORD, app
 
 EMAIL = "me@vsteschenko.me"
@@ -64,15 +62,3 @@ class SessionTests(AppTestCase):
         self.assertEqual(change(PASSWORD).status_code, 429)
         self.query("UPDATE rate_events SET happened_at = %s", datetime.now(timezone.utc) - timedelta(minutes=16))
         self.assertIn("changed successfully", change(PASSWORD).get_data(as_text=True))
-
-    def test_too_long_new_password_is_refused(self):
-        for password in ("a1" * 37, "пароль1" * 6):
-            with self.subTest(password=password):
-                r = self.signup("long@vsteschenko.me", password)
-                self.assertIn("too long", r.get_data(as_text=True))
-        self.assertEqual(self.signup("long@vsteschenko.me", "a1" * 36).status_code, 302)
-
-    def test_existing_long_password_still_works(self):
-        long = "a1" * 50
-        self.query("UPDATE users SET password_hash = %s", bcrypt.hashpw(long.encode()[:72], bcrypt.gensalt(4)).decode())
-        self.assertEqual(self.login(EMAIL, long, client=app.test_client()).status_code, 302)
