@@ -4,6 +4,7 @@ import sys
 # Settings must exist before the app is imported.
 os.environ.setdefault("SECRET_KEY", "test-secret")
 os.environ.setdefault("FLASK_ENV", "development")
+os.environ.setdefault("TWO_FACTOR_KEY", "11" * 32)
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 

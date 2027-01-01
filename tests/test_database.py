@@ -46,6 +46,11 @@ class DatabaseTestCase(unittest.TestCase):
             return result.fetchall() if result.description else None
 
 
+    def add_device(self, con, user_id):
+        return con.execute("""INSERT INTO devices(user_id, token_hash, name, created_at, last_seen)
+                              VALUES (%s, 'd', 'Firefox on Mac', now(), now()) RETURNING id""", (user_id,)).fetchone()["id"]
+
+
 class OwnRowsOnlyTests(DatabaseTestCase):
     def owners(self, user_id=None):
         with db.transaction(user_id) as con:
@@ -93,9 +98,14 @@ class OwnRowsOnlyTests(DatabaseTestCase):
     def test_deleting_an_account_removes_everything_it_owned(self):
         with db.transaction() as con:
             con.execute("INSERT INTO tokens(hash, user_id, purpose, expires_at) VALUES ('h', %s, 'reset', now())", (self.anna,))
-            con.execute("INSERT INTO sessions(token_hash, user_id, created_at, last_seen) VALUES ('s', %s, now(), now())", (self.anna,))
+            con.execute("INSERT INTO two_factor(user_id, secret, last_step) VALUES (%s, 'x', 1)", (self.anna,))
+            con.execute("INSERT INTO recovery_codes(hash, user_id) VALUES ('r', %s)", (self.anna,))
+            con.execute("INSERT INTO pending_logins(token_hash, user_id, password_hash, expires_at) VALUES ('p', %s, 'x', now())", (self.anna,))
+            device = self.add_device(con, self.anna)
+            con.execute("INSERT INTO sessions(token_hash, user_id, created_at, last_seen, device_id) VALUES ('s', %s, now(), now(), %s)",
+                        (self.anna, device))
             con.execute("DELETE FROM users WHERE id = %s", (self.anna,))
-        for table in ("entries", "tokens", "sessions"):
+        for table in ("entries", "tokens", "sessions", "two_factor", "recovery_codes", "pending_logins", "devices"):
             self.assertEqual(self.admin(f"SELECT count(*) FROM {table} WHERE user_id = %s", self.anna), [(0,)], table)
         self.assertEqual(self.owners(self.boris), [self.boris])
 
@@ -149,6 +159,18 @@ class RowRulesTests(DatabaseTestCase):
         for values in (("3", self.anna, "reset"), ("1", self.boris, "reset"), ("4", self.anna, "other")):
             with self.subTest(values=values), self.assertRaises(psycopg.IntegrityError), db.transaction() as con:
                 con.execute(add, values)
+
+    def test_a_device_takes_its_sessions_with_it(self):
+        add = "INSERT INTO sessions(token_hash, user_id, created_at, last_seen, device_id) VALUES (%s, %s, now(), now(), %s)"
+        with db.transaction() as con:
+            device = self.add_device(con, self.anna)
+            self.add_device(con, self.boris)  # two people on one browser
+            con.execute(add, ("1", self.anna, device))
+            con.execute(add, ("2", self.anna, None))  # from the version before devices
+            con.execute("DELETE FROM devices WHERE id = %s", (device,))
+        self.assertEqual(self.admin("SELECT token_hash FROM sessions"), [("2",)])
+        with self.assertRaises(psycopg.IntegrityError), db.transaction() as con:
+            self.add_device(con, self.boris)
 
     def test_letter_case_is_known_for_all_alphabets(self):
         with db.transaction() as con:

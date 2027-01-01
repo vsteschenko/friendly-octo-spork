@@ -89,7 +89,7 @@ class MoveTests(unittest.TestCase):
         utc = {text: datetime.fromisoformat(text).replace(tzinfo=timezone.utc) for text in (EARLIER, LATER, NOW.isoformat())}
         self.assertEqual(self.new("SELECT * FROM tokens ORDER BY hash"),
                          [("reset-hash", 3, "reset", utc[LATER]), ("verify-hash", 7, "verify", utc[LATER])])
-        self.assertEqual(self.new("SELECT * FROM sessions"), [("session-hash", 3, utc[EARLIER], utc[NOW.isoformat()])])
+        self.assertEqual(self.new("SELECT token_hash, user_id, created_at, last_seen FROM sessions"), [("session-hash", 3, utc[EARLIER], utc[NOW.isoformat()])])
         self.assertEqual(self.new("SELECT * FROM login_attempts ORDER BY attempted_at"), [
             (None, None, datetime(2026, 1, 1, 10, tzinfo=timezone.utc), True)] + [("anna@vsteschenko.me", "1.2.3.4", utc[EARLIER], False)] * 2)
         self.assertEqual(self.new("SELECT * FROM rate_events"), [("signup_ip", "1.2.3.4", utc[EARLIER])])

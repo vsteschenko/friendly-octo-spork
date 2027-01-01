@@ -13,6 +13,7 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 from config import DevelopmentConfig, ProductionConfig
 from utils.categories import category_name, income_category_name
 from utils.money import format_cents
+from utils import two_factor
 
 app = Flask(__name__)
 # Trust exactly one proxy (nginx) for the client IP, scheme and host.
@@ -27,6 +28,7 @@ else:
 
 if not app.config.get("SECRET_KEY"):
     raise RuntimeError("SECRET_KEY is not set. Add it to your .env / env file.")
+two_factor.check_key()
 if not os.getenv("DATABASE_URL"):
     raise RuntimeError("DATABASE_URL is not set. See README, \"Running locally\".")
 
