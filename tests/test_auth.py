@@ -55,6 +55,20 @@ class SignupTests(AppTestCase):
         self.assertEqual(self.verify(PASSWORD).status_code, 400)
         self.assertEqual(self.query("SELECT is_verified FROM users")[0][0], False)
 
+    def test_signup_while_the_password_is_being_checked(self):
+        """The account must not be confirmed with a password its owner never typed."""
+        self.signup("victim@vsteschenko.me", password=PASSWORD, ip="1.2.3.4")
+        real_check = bcrypt.checkpw
+
+        def check_then_attack(*args):
+            result = real_check(*args)
+            self.signup("victim@vsteschenko.me", password="attackerpass9", ip="6.6.6.6")
+            return result
+
+        with patch("CRUD.user.bcrypt.checkpw", check_then_attack):
+            self.assertEqual(self.verify(PASSWORD).status_code, 400)
+        self.assertEqual(self.query("SELECT is_verified FROM users")[0][0], False)
+
     def test_existing_account_gets_a_notice_instead(self):
         self.create_verified_user("taken@vsteschenko.me")
         self.signup("taken@vsteschenko.me", ip="10.0.0.9")

@@ -1,6 +1,7 @@
 from flask import g, request, render_template, redirect, url_for, session
 from app import app
 import os, bcrypt, threading
+from contextlib import contextmanager
 from dotenv import load_dotenv
 from emails import send_delete_account_email, send_reset_password_email, send_verification_email, send_account_exists_email
 from store import limits, sessions, users
@@ -12,16 +13,39 @@ load_dotenv()
 BCRYPT_ROUNDS = int(os.getenv("BCRYPT_ROUNDS", "12"))
 # Passwords are slow to check on purpose. Two at once at most, so that other pages keep loading.
 _hashing = threading.BoundedSemaphore(2)
+# Waiting for a turn takes up one of the 8 threads, so only a few may wait and the rest is asked to try again.
+_places = threading.BoundedSemaphore(5)
+
+
+class TooManyLogins(Exception):
+    pass
+
+
+@contextmanager
+def _turn_to_hash():
+    if not _places.acquire(blocking=False):
+        raise TooManyLogins
+    try:
+        with _hashing:
+            yield
+    finally:
+        _places.release()
+
+
+@app.errorhandler(TooManyLogins)
+def too_many_logins(error):
+    return "Many people are logging in right now. Try again in a moment.", 503, {'Retry-After': '2'}
+
 
 
 def hash_password(password):
-    with _hashing:
+    with _turn_to_hash():
         return bcrypt.hashpw(password.encode('utf-8'), bcrypt.gensalt(rounds=BCRYPT_ROUNDS)).decode()
 
 
 def check_password(password, password_hash):
     # bcrypt only reads the first 72 bytes. Cut explicitly so older, longer passwords keep working.
-    with _hashing:
+    with _turn_to_hash():
         return bcrypt.checkpw(password.encode('utf-8')[:72], password_hash.encode())
 
 
@@ -163,12 +187,12 @@ def verify():
     if request.method == 'GET':
         return render_template("verification_email.html", token=token)
 
-    if not check_password(request.form.get('password', ''), user["password_hash"]):
+    if (not check_password(request.form.get('password', ''), user["password_hash"])
+            or not users.confirm_email(user["id"], user["password_hash"])):
         return render_template("verification_email.html", token=token,
                                error="That's not the password this account was created with. "
                                      "If you don't remember it, sign up again with the same email."), 400
 
-    users.confirm_email(user["id"])
     app.logger.info(f"{user['email']} -- verified email")
     return render_template("verification_email.html", message="Email verified successfully! You can now log in.")
 

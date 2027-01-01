@@ -38,7 +38,12 @@ def migrate(con, folder=FOLDER, check=False):
                 if done[path.name] != digest:
                     raise MigrationError(f"{path.name} changed after it ran. Put it back and add a new file instead.")
                 continue
-            con.execute(text)
+            try:
+                con.execute(text)
+            except psycopg.Error as error:
+                # The full message quotes the row that broke the rule, and deploy output is public
+                raise MigrationError(f"{path.name}: {type(error).__name__}, table {error.diag.table_name}, "
+                                     f"rule {error.diag.constraint_name}") from None
             con.execute("INSERT INTO schema_migrations(name, sha256) VALUES (%s, %s)", (path.name, digest))
             if not check:
                 con.commit()
@@ -53,8 +58,17 @@ def migrate(con, folder=FOLDER, check=False):
         raise
 
 
-if __name__ == "__main__":
-    checking = "--check" in sys.argv
-    with psycopg.connect(os.environ["DATABASE_URL"], connect_timeout=10) as connection:
-        names = migrate(connection, check=checking)
+def main(args):
+    checking = "--check" in args
+    try:
+        with psycopg.connect(os.environ["DATABASE_URL"], connect_timeout=10) as con:
+            names = migrate(con, FOLDER, check=checking)
+    except MigrationError as problem:
+        print(f"Nothing from this file was saved. {problem}", file=sys.stderr)
+        return 1
     print(f"{'Would run' if checking else 'Ran'}: {', '.join(names)}" if names else "The database is up to date")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

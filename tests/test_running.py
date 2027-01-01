@@ -201,21 +201,32 @@ class RunningTests(unittest.TestCase):
         self.assertEqual(self.browsers["anna"].open("/")[0], 200)  # still signed in
         self.assertLess(time.monotonic() - start, 2)
 
-    def test_pages_open_while_others_log_in(self):
-        with ThreadPoolExecutor(7) as threads:
-            start = time.monotonic()
-            logins = [threads.submit(self.log_in, PEOPLE[number % 2]) for number in range(7)]
+    def test_pages_open_while_many_log_in(self):
+        """More logins than threads: some are asked to try again, so the pages of others still open."""
+        answers = []
+
+        def log_in(number):
+            browser = Browser(self.port)
+            for _ in range(200):
+                status, page = browser.send("/login", email=f"{PEOPLE[number % 2]}@vsteschenko.me", password=PASSWORD)
+                answers.append(status)
+                if status == 200:
+                    return f"{PEOPLE[number % 2]}@vsteschenko.me" in page
+                self.assertEqual((status, page), (503, "Many people are logging in right now. Try again in a moment."))
+                time.sleep(0.2)
+
+        with ThreadPoolExecutor(16) as threads:
+            logins = [threads.submit(log_in, number) for number in range(16)]
             time.sleep(0.2)
             slowest = 0
             while not all(login.done() for login in logins):
                 before = time.monotonic()
                 self.assertEqual(self.browsers["anna"].open("/?year=2026&month=3")[0], 200)
                 slowest = max(slowest, time.monotonic() - before)
-            total = time.monotonic() - start
-            for login in logins:
-                login.result()
+            self.assertEqual([login.result() for login in logins], [True] * 16)
+        self.assertIn(503, answers)
         self.assertGreater(slowest, 0)
-        self.assertLess(slowest, 1, f"the logins took {total:.1f} s")
+        self.assertLess(slowest, 1)
 
     def test_two_signups_with_one_email(self):
         def sign_up(_):
@@ -241,8 +252,8 @@ class LimitTests(AppTestCase):
                 running -= 1
             return True
 
-        with patch("CRUD.user.bcrypt.checkpw", slow_check), ThreadPoolExecutor(8) as threads:
-            list(threads.map(lambda _: check_password("x", "y"), range(8)))
+        with patch("CRUD.user.bcrypt.checkpw", slow_check), ThreadPoolExecutor(5) as threads:
+            list(threads.map(lambda _: check_password("x", "y"), range(5)))
         self.assertEqual(most, 2)
 
     def test_requests_at_the_same_moment_cannot_pass_a_limit(self):

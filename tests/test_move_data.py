@@ -184,7 +184,7 @@ class MoveTests(unittest.TestCase):
                 self.copy()
                 self.new(sql)
                 code, printed = self.run_command("compare")
-                self.assertEqual(code, 1, printed)
+                self.assertEqual(code, 3, printed)
                 self.assertIn("DIFFERENT", printed)
                 self.assertNotIn("No differences", printed)
 

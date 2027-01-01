@@ -51,10 +51,14 @@ def sign_up(email, password_hash):
         return _new_code(con, row["id"], "verify", hours=24) if row else None
 
 
-def confirm_email(user_id):
+def confirm_email(user_id, password_hash):
+    """Returns False if someone signed up again with another password while this one was being checked."""
     with transaction() as con:
-        con.execute("UPDATE users SET is_verified = true WHERE id = %s", (user_id,))
+        if con.execute("UPDATE users SET is_verified = true WHERE id = %s AND password_hash = %s",
+                       (user_id, password_hash)).rowcount != 1:
+            return False
         con.execute("DELETE FROM tokens WHERE user_id = %s AND purpose = 'verify'", (user_id,))
+    return True
 
 
 def set_password(user_id, password_hash):

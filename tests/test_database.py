@@ -1,5 +1,7 @@
 """The rules the database itself enforces, whatever the app does."""
 import os
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -189,14 +191,24 @@ class MigrateTests(unittest.TestCase):
 
     def test_a_broken_file_changes_nothing(self):
         self.write("0002_b.sql", "CREATE TABLE b(x int); CREATE TABLE b(x int);")
-        with self.assertRaises(errors.DuplicateTable):
+        with self.assertRaisesRegex(migrate.MigrationError, "0002_b.sql: DuplicateTable"):
             self.migrate(check=True)
         self.assertEqual(self.tables(), [])
-        with self.assertRaises(errors.DuplicateTable):
+        with self.assertRaisesRegex(migrate.MigrationError, "0002_b.sql: DuplicateTable"):
             self.migrate()
         self.assertEqual(self.tables(), ["a", "schema_migrations"])
         self.write("0002_b.sql", "CREATE TABLE b(x int);")
         self.assertEqual(self.migrate(), ["0002_b.sql"])
+
+    def test_an_error_does_not_show_what_is_in_a_row(self):
+        """The output of a deploy is public on GitHub, and PostgreSQL quotes the whole row."""
+        self.write("0002_b.sql", "CREATE TABLE b(x text CONSTRAINT short CHECK (length(x) < 3)); INSERT INTO b VALUES ('Secret clinic');")
+        result = subprocess.run([sys.executable, "-c", "import sys, migrate; from pathlib import Path; "
+                                 "migrate.FOLDER = Path(sys.argv[1]); sys.exit(migrate.main([]))", str(self.folder)], cwd=pg.ROOT,
+                                env={**os.environ, "DATABASE_URL": pg.url("ledger_owner", self.name)}, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("0002_b.sql: CheckViolation, table b, rule short", result.stderr)
+        self.assertNotIn("Secret", result.stdout + result.stderr)
 
     def test_an_old_file_must_not_change(self):
         self.migrate()

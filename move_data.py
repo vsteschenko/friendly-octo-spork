@@ -245,12 +245,12 @@ def main(args, url):
     try:
         with closing(open_old(args[1])) as old, psycopg.connect(url, connect_timeout=10) as new:
             if args[0] == "compare":
-                return 0 if compare(old, new) else 1
+                return 0 if compare(old, new) else 3  # 3 only for real differences, not for other problems
             copy(old, new)
         print("Copied")
         return 0
     except Refused as problem:
-        print(f"Nothing was copied. {problem}", file=sys.stderr)
+        print(f"Stopped. {problem}", file=sys.stderr)
         return 1
 
 
