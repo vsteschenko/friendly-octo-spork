@@ -1,12 +1,14 @@
+import json
 import os
+import urllib.error
+import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import quote
 from flask import current_app
-import sib_api_v3_sdk
-from sib_api_v3_sdk.rest import ApiException
 
 SENDER_EMAIL = "slava@vsteschenko.me"
-REQUEST_TIMEOUT = (5, 10)  # connect, read (seconds)
+BREVO_URL = "https://api.brevo.com/v3/smtp/email"
+REQUEST_TIMEOUT = 10  # seconds
 
 # Background sending: a slow Brevo must not block the single worker.
 _executor = ThreadPoolExecutor(max_workers=2, thread_name_prefix="email")
@@ -24,28 +26,37 @@ def _send_in_context(app, *args):
             app.logger.error(f"Email task failed: {type(e).__name__}")
 
 
-def _deliver(email, subject, sender_name, body_html, log_label):
+def _post(body):
+    """Hand one email to Brevo. Returns its message id."""
     # Read the key when sending (not at import time) so it is always the
     # current value from the environment / .env file.
-    configuration = sib_api_v3_sdk.Configuration()
-    configuration.api_key['api-key'] = os.getenv("BREVO_API_KEY")
-    api_instance = sib_api_v3_sdk.TransactionalEmailsApi(sib_api_v3_sdk.ApiClient(configuration))
+    headers = {"api-key": os.environ["BREVO_API_KEY"], "Content-Type": "application/json", "Accept": "application/json"}
+    request = urllib.request.Request(BREVO_URL, json.dumps(body).encode(), headers)
+    with urllib.request.urlopen(request, timeout=REQUEST_TIMEOUT) as response:
+        return json.load(response).get("messageId")
 
-    message = sib_api_v3_sdk.SendSmtpEmail(
-        to=[{"email": email}],
-        sender={"name": sender_name, "email": SENDER_EMAIL},
-        subject=subject,
-        html_content=f"<html><body>{body_html}</body></html>",
-    )
+
+def _deliver(email, subject, sender_name, body_html, log_label):
     try:
-        response = api_instance.send_transac_email(message, _request_timeout=REQUEST_TIMEOUT)
-        current_app.logger.info(f"{log_label} email sent to {email}. Message ID: {response.message_id}")
-    except ApiException as e:
-        # Log only the status: the full exception can include request details.
-        current_app.logger.error(f"Failed to send {log_label} email to {email}: HTTP {getattr(e, 'status', '?')} {getattr(e, 'reason', '')}")
+        message_id = _post({
+            "to": [{"email": email}],
+            "sender": {"name": sender_name, "email": SENDER_EMAIL},
+            "subject": subject,
+            "htmlContent": f"<html><body>{body_html}</body></html>",
+        })
     except Exception as e:
+        # Only what kind of error it was: the full text can include the key or the address.
+        if isinstance(e, urllib.error.HTTPError):
+            reason = f"HTTP {e.code}"
+            e.close()
+        elif isinstance(e, KeyError):
+            reason = "no BREVO_API_KEY"
+        else:
+            reason = type(e).__name__
         # Network errors etc. must not turn signup/reset into a 500 page.
-        current_app.logger.error(f"Failed to send {log_label} email to {email}: {type(e).__name__}")
+        current_app.logger.error(f"Failed to send {log_label} email to {email}: {reason}")
+    else:
+        current_app.logger.info(f"{log_label} email sent to {email}. Message ID: {message_id}")
 
 
 def send_verification_email(email, token):
