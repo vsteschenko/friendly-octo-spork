@@ -4,7 +4,7 @@ import re
 import subprocess
 import tempfile
 from pathlib import Path
-from unittest.mock import Mock, patch
+from unittest.mock import patch
 
 import pytest
 from flask import Response
@@ -166,14 +166,13 @@ class AccountPagesTests(LookTestCase):
         sent = []
         # Without the background thread, up to the last step before Brevo
         with patch("emails._send", emails._deliver), app.app_context(), \
-                patch("emails.sib_api_v3_sdk.TransactionalEmailsApi.send_transac_email",
-                      side_effect=lambda message, **kwargs: sent.append(message) or Mock(message_id="1")):
+                patch("emails._post", side_effect=lambda body: sent.append(body) or "1"):
             emails.send_verification_email(EMAIL, "secret-code")
             emails.send_reset_password_email(EMAIL, "secret-code")
             emails.send_delete_account_email(EMAIL, "secret-code")
             emails.send_account_exists_email(EMAIL)
         self.check_text("emails", "\n".join(
-            f"To: {m.to[0]['email']}\nFrom: {m.sender['name']} <{m.sender['email']}>\nSubject: {m.subject}\n{m.html_content}\n"
+            f"To: {m['to'][0]['email']}\nFrom: {m['sender']['name']} <{m['sender']['email']}>\nSubject: {m['subject']}\n{m['htmlContent']}\n"
             for m in sent))
 
     def test_security_headers(self):

@@ -148,45 +148,6 @@ def index():
     else:
         return redirect(url_for('login'))
 
-@app.route('/expenses_by_category')
-def expenses_by_category():
-    if 'email' not in session:
-        return {"error": "Not logged in"}, 401
-
-    email = session["email"]
-    user_id = get_user_id(email)
-
-    parsed = date_args(request.args)
-    if parsed is None:
-        return {"error": "Invalid date"}, 400
-    current_year, current_month, current_day = parsed
-
-    start_of_day = datetime(current_year, current_month, current_day).strftime('%Y-%m-%d %H:%M:%S')
-    end_of_day = datetime(current_year, current_month, current_day, 23, 59, 59).strftime('%Y-%m-%d %H:%M:%S')
-
-    cur = get_db().cursor()
-    cur.execute("""
-        SELECT category, SUM(amount_cents)
-        FROM transactions
-        WHERE user_id=? AND type='expense' AND timestamp BETWEEN ? AND ?
-        GROUP BY category
-        """, (
-            user_id,
-            start_of_day,
-            end_of_day
-        ))
-    data = cur.fetchall()
-    cur.close()
-    categories = [row[0] for row in data]
-    amounts = [abs(row[1]) for row in data]
-    real_amounts = [to_euros(cents) for cents in amounts]
-    total = sum(amounts)
-    if total > 0:
-        amounts = [round(amount * 100 / total, 1) for amount in amounts]
-    else:
-        amounts = [0 for _ in amounts]
-    return jsonify({"categories": categories, "amounts": amounts, "real_amounts": real_amounts})
-
 @app.route('/report', methods=['GET', 'POST'])
 def report():
     if 'email' not in session:
@@ -208,27 +169,6 @@ def annual_report():
     return render_template('year.html', year=year, months=months, peak=max(m['spent'] for m in months),
                            spent=total(entries, 'expense'), income=total(entries, 'income'),
                            cards=category_cards(entries, 'expense') + category_cards(entries, 'income'))
-
-@app.route('/report_chart', methods=['GET'])
-def report_chart():
-    if 'email' in session:
-        year = request.args.get('year', type=int, default=datetime.now().year)
-        month = request.args.get('month', type=int, default=datetime.now().month)
-        email = session["email"]
-        user_id = get_user_id(email)
-        timestamp_pattern = f"{year:04d}-{month:02d}-%"
-
-        cur = get_db().cursor()
-        cur.execute("SELECT category, SUM(amount_cents) FROM transactions WHERE user_id=? AND type='expense' AND timestamp LIKE ? GROUP BY category ", (user_id, timestamp_pattern))
-        data = cur.fetchall()
-        get_db().commit()
-        cur.close()
-
-        categories = [row[0] for row in data]
-        amounts = [to_euros(-row[1]) for row in data]
-
-        return jsonify({"categories": categories,"amounts": amounts})
-    return jsonify({"error": "Unauthorized"}), 401
 
 @app.route('/delete_tx', methods=['POST'])
 def delete_tx():
@@ -294,41 +234,6 @@ def update_tx():
 @app.route("/ledger", methods=['GET'])
 def ledger():
     return render_template('ledger.html')
-
-@app.route("/transactions_by_categories", methods=['GET'])
-def transactions_by_categories():
-    if "email" not in session:
-        return redirect(url_for("index"))
-    email = session['email']
-    user_id = get_user_id(email)
-    category = request.args.get("category")
-    parsed = date_args(request.args, need_day=False)
-    if parsed is None:
-        return jsonify({"error": "invalid date"}), 400
-    year, month, _ = parsed
-
-    if not category:
-        return jsonify({"error": "category is required"}), 400
-
-    first_day = datetime(year, month, 1, 0, 0, 0).strftime('%Y-%m-%d %H:%M:%S')
-    last_day_num = monthrange(year, month)[1]
-    last_day = datetime(year, month, last_day_num, 23, 59, 59).strftime('%Y-%m-%d %H:%M:%S')
-
-    cur = get_db().cursor()
-    cur.execute("SELECT amount_cents, timestamp, category, place FROM transactions WHERE user_id=? AND type='expense' AND category=? AND timestamp BETWEEN ? AND ? ORDER BY timestamp ASC", (user_id, category, first_day, last_day))
-    rows = cur.fetchall()
-    cur.close()
-
-    transactions = [
-        {
-            "amount": to_euros(cents),
-            "timestamp": timestamp,
-            "category": category,
-            "place": place,
-        }
-        for cents, timestamp, category, place in rows
-    ]
-    return jsonify(transactions)
 
 @app.route("/transactions_by_categories_year", methods=['GET'])
 def transactions_by_categories_year():

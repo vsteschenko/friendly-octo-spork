@@ -1,6 +1,5 @@
 bcrypt==4.2.1
 blinker==1.9.0
-certifi==2026.10.18
 click==8.1.8
 dnspython==2.9.2
 email_validator==2.2.0
@@ -12,10 +11,6 @@ itsdangerous==2.2.0
 Jinja2==3.1.6
 MarkupSafe==3.0.2
 packaging==24.2
-python-dateutil==2.9.0.post0
 python-dotenv==1.2.2
-sib-api-v3-sdk==7.6.0
-six==1.17.0
-urllib3==2.8.0
 Werkzeug==3.1.9
 WTForms==3.2.1

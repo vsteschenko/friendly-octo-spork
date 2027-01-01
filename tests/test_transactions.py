@@ -51,7 +51,7 @@ class TransactionTests(AppTestCase):
 
     def test_bad_query_parameters_do_not_crash(self):
         for url in ["/?year=abc", "/?year=0", "/?month=2&day=31", "/?month=99",
-                    "/expenses_by_category?year=x&month=1&day=1", "/report?year=abc",
+                    "/report?year=abc",
                     f"/annual_report?year={YEAR}", "/transactions_by_categories_year?category=grocery&year=abc"]:
             with self.subTest(url=url):
                 self.assertIn(self.client.get(url).status_code, (200, 400))
@@ -68,11 +68,10 @@ class TransactionTests(AppTestCase):
     def test_json_amounts_are_euros(self):
         self.add(amount="0.10")
         self.add(amount="0.20")
-        march = f"year={YEAR}&month=3"
-        for url in (f"/transactions_by_categories?category=grocery&{march}",
-                    f"/transactions_by_categories_year?category=grocery&year={YEAR}"):
+        year = self.client.get(f"/transactions_by_categories_year?category=grocery&year={YEAR}").get_json()
+        self.assertEqual([tx["amount"] for tx in year], [-0.1, -0.2])
+
+    def test_unused_addresses_are_gone(self):
+        for url in ("/expenses_by_category", "/report_chart", "/transactions_by_categories"):
             with self.subTest(url=url):
-                self.assertEqual([tx["amount"] for tx in self.client.get(url).get_json()], [-0.1, -0.2])
-        self.assertEqual(self.client.get(f"/report_chart?{march}").get_json(), {"categories": ["grocery"], "amounts": [0.3]})
-        self.assertEqual(self.client.get(f"/expenses_by_category?{march}&day=4").get_json(),
-                         {"categories": ["grocery"], "amounts": [100.0], "real_amounts": [0.3]})
+                self.assertEqual(self.client.get(url).status_code, 404)
