@@ -68,7 +68,8 @@ Pushing to `main` runs the tests and, if they pass, deploys over SSH
 | `VPS_KNOWN_HOSTS` | output of `ssh-keyscan -H <server>` (check the fingerprint matches the server) |
 
 **On the server**, the deploy script and the production compose file are kept outside this
-repository, so a change here can't widen what the container may do. The script builds `main`,
+repository, so a change here can't widen what the container may do. GitHub builds the image
+and publishes it as `ghcr.io/vsteschenko/friendly-octo-spork:<commit>`; the script downloads the one for `main`,
 backs up the database, tries any database upgrade on a copy, starts the new version and goes
 back to the previous one if it doesn't answer.
 

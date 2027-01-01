@@ -13,6 +13,7 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -23,18 +24,53 @@ jobs:
       - name: Run tests
         run: pytest -q
 
-  deploy:
-    # Only deploy pushes to main, and only if the tests passed.
+  # Build the image here: the server is small and only downloads the result.
+  image:
     needs: test
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build
+        run: |
+          docker build --build-arg APP_UID=10001 \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+            -t "ghcr.io/$GITHUB_REPOSITORY:$GITHUB_SHA" .
+      - name: Start it the way the server does
+        run: |
+          docker run -d --name ledger --read-only --tmpfs /tmp --tmpfs /data:uid=10001 --cap-drop ALL \
+            --security-opt no-new-privileges -p 127.0.0.1:8001:5000 \
+            -e SECRET_KEY=only-for-this-check -e DATABASE=/data/ledger.db "ghcr.io/$GITHUB_REPOSITORY:$GITHUB_SHA"
+          curl -fsS --retry 20 --retry-delay 1 --retry-all-errors -o /dev/null http://127.0.0.1:8001/login \
+            || { docker logs ledger; exit 1; }
+          docker exec ledger python create_db.py
+          docker exec ledger python create_db.py --check
+      # Only the commit id is used as a tag, so a deploy can't pick up something else.
+      - name: Publish
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "ghcr.io/$GITHUB_REPOSITORY:$GITHUB_SHA"
+
+  deploy:
+    # Only deploy pushes to main, and only if the tests passed and the image is there.
+    needs: [test, image]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
     concurrency:
       group: deploy-production
       cancel-in-progress: false
 
     steps:
       # This key can do one thing: start the deploy script on the server. The script lives
-      # on the server, takes the code from main, and puts the old version back if the new
+      # on the server, takes the image built above, and puts the old version back if the new
       # one does not answer. Anything sent over the connection is ignored.
       - name: Deploy to server
         env:
