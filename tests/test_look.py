@@ -99,14 +99,12 @@ class AccountPagesTests(LookTestCase):
 
     def test_confirm_email(self):
         self.signup(EMAIL)
-        link = f"/verify?token={self.last_token('verification')}"
-        page = self.client.get(link)
-        self.check("confirm-email", page)
-        self.assertEqual(self.token_in(page.get_data(as_text=True)), self.last_token("verification"))
-        self.check("confirm-email-wrong-password", self.verify(WRONG), 400)
+        self.check("confirm-email", self.client.get("/verify"))
+        again = self.verify(WRONG)  # the page with an error must keep the code
+        self.assertEqual(self.token_in(again.get_data(as_text=True)), self.last_token("verification"))
+        self.check("confirm-email-wrong-password", again, 400)
         self.check("confirm-email-done", self.verify())
-        self.check("confirm-email-bad-link", self.client.get(link), 404)
-        self.check("confirm-email-no-code", self.client.get("/verify"), 400)
+        self.check("confirm-email-bad-link", self.verify(), 404)
 
     def test_forgot_and_reset_password(self):
         def save(password, again=None):
@@ -121,16 +119,13 @@ class AccountPagesTests(LookTestCase):
         self.check("forgot-password-too-many", self.post("/forgot_password", email=EMAIL))
 
         token = self.last_token("reset_password")
-        page = self.client.get(f"/reset_password?token={token}")
-        self.check("reset-password", page)
-        self.assertEqual(self.token_in(page.get_data(as_text=True)), token)
-        again = save(PASSWORD, WRONG)  # the page with an error must keep the code too
+        self.check("reset-password", self.client.get("/reset_password"))
+        again = save(PASSWORD, WRONG)  # the page with an error must keep the code
         self.assertEqual(self.token_in(again.get_data(as_text=True)), token)
         self.check("reset-password-differ", again)
         self.check("reset-password-too-weak", save("password123"))
         self.check("reset-password-done", save("anotherpassword2"))
         self.check("reset-password-used-link", save("anotherpassword2"), 400)
-        self.check("reset-password-no-code", self.client.get("/reset_password"), 400)
 
     def test_change_password(self):
         def change(current=PASSWORD, new="anotherpassword2", again=None):
@@ -157,10 +152,10 @@ class AccountPagesTests(LookTestCase):
             self.post("/delete_account", email=EMAIL)
         self.check("delete-account-too-many", self.post("/delete_account", email=EMAIL))
         token = self.last_token("delete_account")
-        self.check("delete-account-last-step", self.client.get(f"/delete_account?token={token}"))
-        self.check("delete-account-bad-link", self.client.get("/delete_account?token=made-up"), 400)
-        self.check("delete-account-done", self.post("/delete_account", token=token))
-        self.check("delete-account-used-link", self.post("/delete_account", token=token), 400)
+        self.check("delete-account-last-step", self.client.get("/delete_account/confirm"))
+        self.check("delete-account-bad-link", self.post("/delete_account/confirm", token="made-up"), 400)
+        self.check("delete-account-done", self.post("/delete_account/confirm", token=token))
+        self.check("delete-account-used-link", self.post("/delete_account/confirm", token=token), 400)
 
     def test_emails(self):
         sent = []
@@ -198,6 +193,9 @@ class EntryPagesTests(LookTestCase):
     def get(self, url, **args):
         return self.client.get(url, query_string=args)
 
+    def search(self, text):
+        return self.client.post("/search", data={"q": text})
+
     def test_month(self):
         self.check("month-full", self.get("/", year=2026, month=3))
         self.check("month-full", self.get("/"))  # today is in March
@@ -226,22 +224,22 @@ class EntryPagesTests(LookTestCase):
 
     def test_search(self):
         self.check("search", self.get("/search"))
-        self.check("search-too-short", self.get("/search", q="c"))
-        self.check("search-too-long", self.get("/search", q="c" * 81))
-        self.check("search-nothing-found", self.get("/search", q="<b>nowhere"))
-        self.check("search-one-result", self.get("/search", q="landlord"))
-        self.check("search-any-letter-case", self.get("/search", q="Caf"))
+        self.check("search-too-short", self.search("c"))
+        self.check("search-too-long", self.search("c" * 81))
+        self.check("search-nothing-found", self.search("<b>nowhere"))
+        self.check("search-one-result", self.search("landlord"))
+        self.check("search-any-letter-case", self.search("Caf"))
         # Ordinary characters, not "any letters" as in LIKE
-        self.check("search-percent-sign", self.get("/search", q="10%"))
-        self.check("search-underscore", self.get("/search", q="M_rket"))
-        self.check("search-other-alphabet", self.get("/search", q="łódź"))
-        self.check("search-backslash", self.get("/search", q="back\\s"))
+        self.check("search-percent-sign", self.search("10%"))
+        self.check("search-underscore", self.search("M_rket"))
+        self.check("search-other-alphabet", self.search("łódź"))
+        self.check("search-backslash", self.search("back\\s"))
 
     def test_search_shows_at_most_100(self):
         for number in range(100):
             self.add("2026-07-01 10:00", "expense", "other", "1", "Bulk", f"Number {number}")
         self.add("2026-06-30 10:00", "expense", "other", "1", "Bulk", "Entered last, but older")
-        page = self.get("/search", q="bulk").get_data(as_text=True)
+        page = self.search("bulk").get_data(as_text=True)
         self.assertIn("100 results for", page)
         # Newest first, and in the same minute the one entered last comes first. The older one is left out.
         self.assertEqual(re.findall(r"<small>(Number \d+|Entered last[^<]*)</small>", page),
@@ -261,12 +259,12 @@ class EntryPagesTests(LookTestCase):
         self.check_text("entry-form-messages", "".join(answers))
 
     def test_other_people_never_appear(self):
-        self.assertIn("0 results", self.get("/search", q="Not mine").get_data(as_text=True))
+        self.assertIn("0 results", self.search("Not mine").get_data(as_text=True))
         for path in SAVED.iterdir():
             self.assertNotIn("Not mine", path.read_text(), path.name)
 
     def test_signed_out_people_go_to_login(self):
-        self.client.get("/logout")
+        self.client.post("/logout")
         for url in ("/", "/?day=1", "/report", "/annual_report", "/search", "/change_password", "/delete_account"):
             with self.subTest(url=url):
                 self.assertEqual(self.client.get(url).headers.get("Location"), "/login")

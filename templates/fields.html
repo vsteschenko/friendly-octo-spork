@@ -1,3 +1,11 @@
 {% macro field(label, name, type, complete, note='') %}
 <label class="field"><span>{{ label }}</span><input type="{{ type }}" name="{{ name }}" autocomplete="{{ complete }}" required>{% if note %}<small>{{ note }}</small>{% endif %}</label>
 {% endmacro %}
+{# For pages opened from an email: link.js takes the code from the address and shows the form #}
+{% macro link_code(token) %}
+  <input type="hidden" name="token" value="{{ token or '' }}">
+{% endmacro %}
+{% macro no_code(token) %}
+<p class="error" id="no-code"{{ ' hidden' if token }}>This page needs JavaScript and the whole link from the email.</p>
+<script src="{{ url_for('static', filename='link.js') }}" defer></script>
+{% endmacro %}

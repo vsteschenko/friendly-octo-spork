@@ -21,9 +21,15 @@
 <h1>Delete your account</h1>
 
 <p><b>Last step.</b> This permanently deletes your account and all your entries. It cannot be undone.</p>
-<form method="post" action="/delete_account">
+
+<p class="error" id="no-code">This page needs JavaScript and the whole link from the email.</p>
+<script src="/static/link.js" defer></script>
+
+<form method="post" action="/delete_account/confirm" hidden>
   <input type="hidden" name="csrf_token" value="TOKEN">
-  <input type="hidden" name="token" value="TOKEN">
+
+  <input type="hidden" name="token" value="">
+
   <button class="btn danger">Delete my account for good</button>
 </form>
 <p class="links"><a href="/">Cancel, keep my account</a></p>

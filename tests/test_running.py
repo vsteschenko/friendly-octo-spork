@@ -16,6 +16,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
+from functools import partial
 from pathlib import Path
 from unittest.mock import patch
 
@@ -166,13 +167,14 @@ class RunningTests(unittest.TestCase):
         return browser
 
     def test_people_never_see_each_other(self):
-        pages = ("/?year=2026&month=3", "/?year=2026&month=3&day=4", "/search?q=shop",
+        pages = ("/?year=2026&month=3", "/?year=2026&month=3&day=4", "/search",
                  "/transactions_by_categories_year?category=grocery&year=2026")
         # On a Mac the month page is slow here: strftime takes 0.7 ms in a forked process (Linux: 0.004 ms)
 
         def visit(number):
             name, other = PEOPLE if number % 2 else PEOPLE[::-1]
-            status, page = self.browsers[name].open(pages[number // 2 % len(pages)])
+            path = pages[number // 2 % len(pages)]
+            status, page = (self.browsers[name].open if path != "/search" else partial(self.browsers[name].send, q="shop"))(path)
             return status, f"Shop of {name}" in page, f"Shop of {other}" in page
 
         with ThreadPoolExecutor(8) as threads:

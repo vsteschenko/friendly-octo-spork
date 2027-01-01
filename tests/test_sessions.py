@@ -104,13 +104,13 @@ class SessionTests(AppTestCase):
         thief = app.test_client()
         thief.set_cookie("ledger", self.cookie())
         self.assertEqual(thief.get("/").status_code, 200)
-        self.client.get("/logout")
+        self.client.post("/logout")
         self.assertEqual(thief.get("/").status_code, 302)
 
     def test_logout_keeps_other_devices_signed_in(self):
         other = app.test_client()
         self.login(EMAIL, client=other)
-        self.client.get("/logout")
+        self.client.post("/logout")
         self.assertEqual(other.get("/").status_code, 200)
 
     def test_cookie_ends_with_the_browser(self):

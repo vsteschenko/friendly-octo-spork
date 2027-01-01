@@ -52,9 +52,10 @@ class TransactionTests(AppTestCase):
     def test_bad_query_parameters_do_not_crash(self):
         for url in ["/?year=abc", "/?year=0", "/?month=2&day=31", "/?month=99",
                     "/report?year=abc",
-                    f"/annual_report?year={YEAR}", "/transactions_by_categories_year?category=grocery&year=abc", "/search?q=a%00b"]:
+                    f"/annual_report?year={YEAR}", "/transactions_by_categories_year?category=grocery&year=abc", "/?q=a%00b"]:
             with self.subTest(url=url):
                 self.assertIn(self.client.get(url).status_code, (200, 400))
+        self.assertEqual(self.client.post("/search", data=dict(q="a\0b")).status_code, 400)
         for tx_id in ("abc", "0", "9" * 30, "\0"):
             with self.subTest(tx_id=tx_id):
                 self.assertIn(self.client.post("/delete_tx", data={"tx_id": tx_id}).status_code, (302, 400))

@@ -1,4 +1,5 @@
 from functools import wraps
+from urllib.parse import quote
 
 from flask import g, request, render_template, redirect, url_for, session
 from app import app
@@ -156,8 +157,10 @@ def login():
 
     return render_template('login.html')
 
-@app.route('/logout')
+@app.route('/logout', methods=['GET', 'POST'])
 def logout():
+    if request.method == 'GET':  # an old bookmark, or another site's link or picture
+        return redirect(url_for('index'))
     if g.user_id:
         sessions.end(session['sid'])
         app.logger.info(f'{g.email} -- logged out')
@@ -165,21 +168,27 @@ def logout():
     return redirect(url_for('login'))
 
 
+def page_from_email(template, **values):
+    """The code is after "#" in the link, so only static/link.js sees it and puts it into the form.
+    Links sent before January 2027 have it in the address: move it."""
+    if request.args.get('token'):
+        page = 'confirm_deletion' if request.endpoint == 'delete_account' else request.endpoint
+        return redirect(f"{url_for(page)}#{quote(request.args['token'])}")
+    return render_template(template, **values)
+
+
 @app.route('/verify', methods=['GET', 'POST'])
 def verify():
     """The emailed link opens a form; the account is verified only after the
     user enters the password they signed up with."""
-    token = request.values.get('token')
-    if not token:
-        return render_template("verification_email.html", message="Invalid verification link."), 400
+    if request.method == 'GET':
+        return page_from_email("verification_email.html")
 
+    token = request.form.get('token', '')
     user = users.by_code(token, "verify")
     if not user:
         return render_template("verification_email.html",
                                message="This link is invalid or has expired. Sign up again to get a new one."), 404
-
-    if request.method == 'GET':
-        return render_template("verification_email.html", token=token)
 
     if (not check_password(request.form.get('password', ''), user["password_hash"])
             or not users.confirm_email(user["id"], user["password_hash"])):
@@ -260,11 +269,8 @@ def forgot_password():
 
 @app.route('/reset_password', methods=['GET', 'POST'])
 def reset_password():
-    token = request.args.get('token') or request.form.get('token')
-    if not token:
-        return "Invalid or missing token", 400
-
     if request.method == 'POST':
+        token = request.form.get('token', '')
         new_password = request.form['new_password']
         confirm_password = request.form['confirm_password']
         if new_password != confirm_password:
@@ -273,36 +279,37 @@ def reset_password():
         # Look first: checking a made-up code must not cost a slow password hash.
         user = users.by_code(token, "reset")
         if not user:
-            return "Invalid or expired token", 400
+            return render_template('reset_password.html', bad_link=True), 400
 
         error = password_problem(new_password, user["email"])
         if error:
             return render_template("reset_password.html", token=token, error=error)
 
         if not users.reset_password(token, hash_password(new_password)):
-            return "Invalid or expired token", 400
+            return render_template('reset_password.html', bad_link=True), 400
         return render_template('reset_password.html', success="Password changed successfully")
-    return render_template('reset_password.html', token=token)
+    return page_from_email('reset_password.html')
+
+@app.route("/delete_account/confirm", methods=['GET', 'POST'])
+def confirm_deletion():
+    # Opening the emailed link only shows a confirmation page. Email scanners
+    # and link previews open links automatically, so deleting must be a POST.
+    if request.method == 'GET':
+        return render_template('delete_account.html', confirm=True)
+
+    email = users.delete_account(request.form.get('token', ''))
+    if not email:
+        return render_template('delete_account.html', error="This link is invalid or has expired."), 400
+    if g.email == email:
+        session.clear()
+    app.logger.info(f"Account deleted successfully for {email}")
+    return render_template('delete_account.html', success="Your account has been permanently deleted.")
+
 
 @app.route("/delete_account", methods=['GET', 'POST'])
 def delete_account():
-    # Opening the emailed link only shows a confirmation page. Email scanners
-    # and link previews open links automatically, so deleting must be a POST.
     if request.method == 'GET' and request.args.get('token'):
-        token = request.args.get('token')
-        if not users.by_code(token, "delete"):
-            return render_template('delete_account.html', error="This link is invalid or has expired."), 400
-        return render_template('delete_account.html', confirm_token=token)
-
-    if request.method == 'POST' and request.form.get('token'):
-        email = users.delete_account(request.form.get('token'))
-        if not email:
-            return "Invalid or expired token", 400
-        if g.email == email:
-            session.clear()
-        app.logger.info(f"Account deleted successfully for {email}")
-        return render_template('delete_account.html', success="Your account has been permanently deleted.")
-
+        return page_from_email('delete_account.html')
     if not g.user_id:
         return ask_to_sign_in()
 

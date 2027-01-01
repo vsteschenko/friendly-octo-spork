@@ -206,12 +206,12 @@ def transactions_by_categories_year():
     ]
     return jsonify(transactions)
 
-@app.route('/search', methods=['GET'])
+@app.route('/search', methods=['GET', 'POST'])
 @signed_in
 def search_transactions():
 
     email = g.email
-    query = request.args.get('q', '', type=str).strip()
+    query = request.form.get('q', '').strip()
     transactions = []
     error = None
 

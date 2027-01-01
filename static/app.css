@@ -36,8 +36,9 @@ small{font-size:13px}
 .menu summary::-webkit-details-marker{display:none}
 .menu div{position:absolute;right:0;top:50px;z-index:5;width:260px;padding:10px;background:#fff;border-radius:20px;box-shadow:0 12px 36px rgba(23,17,46,.25)}
 .menu p{padding:8px 12px;font-size:13px;overflow-wrap:anywhere}
-.menu a{display:flex;align-items:center;min-height:44px;padding:0 12px;border-radius:12px;font-weight:600;text-decoration:none}
-.menu a:hover{background:var(--bg)}
+.menu a,.menu button{display:flex;align-items:center;min-height:44px;padding:0 12px;border-radius:12px;font-weight:600;text-decoration:none}
+.menu button{width:100%}
+.menu a:hover,.menu button:hover{background:var(--bg)}
 
 main{padding-bottom:calc(110px + env(safe-area-inset-bottom))}
 .narrow{max-width:640px;margin:0 auto}

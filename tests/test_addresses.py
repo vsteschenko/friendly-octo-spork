@@ -1,7 +1,8 @@
 """Which pages a visitor can open without signing in. Everything else must ask for a login."""
 from tests.base import AppTestCase, app
 
-PUBLIC = {"static", "healthz", "ledger", "login", "logout", "signup", "verify", "forgot_password", "reset_password"}
+PUBLIC = {"static", "healthz", "ledger", "login", "logout", "signup", "verify", "forgot_password", "reset_password",
+          "confirm_deletion"}
 
 
 class AddressTests(AppTestCase):

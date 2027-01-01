@@ -12,7 +12,7 @@ class SignupTests(AppTestCase):
         self.assertIn("check_email=1", r.headers["Location"])
         token = self.last_token("verification")
         # Opening the link only shows a form (email scanners open links too)
-        self.assertEqual(self.client.get(f"/verify?token={token}").status_code, 200)
+        self.assertEqual(self.client.get("/verify").status_code, 200)
         self.assertEqual(self.login("new@vsteschenko.me").status_code, 200)  # not verified yet
         self.assertEqual(self.verify().status_code, 200)
         self.assertEqual(self.login("new@vsteschenko.me").status_code, 302)
@@ -28,7 +28,7 @@ class SignupTests(AppTestCase):
         self.assertNotEqual(stored, token)
         self.assertEqual(stored, hash_token(token))
         # The stored hash itself must not work as a link
-        self.assertEqual(self.client.get(f"/verify?token={stored}").status_code, 404)
+        self.assertEqual(self.verify(token=stored).status_code, 404)
 
     def test_signup_does_not_reveal_existing_accounts(self):
         self.create_verified_user("taken@vsteschenko.me")
@@ -153,7 +153,7 @@ class PasswordTests(AppTestCase):
         self.assertEqual(other.get("/").status_code, 302)         # the other is logged out
 
     def test_logout_when_logged_out(self):
-        self.assertEqual(self.client.get("/logout").status_code, 302)
+        self.assertEqual(self.client.post("/logout").status_code, 302)
 
 
 class DeleteAccountTests(AppTestCase):
@@ -163,15 +163,15 @@ class DeleteAccountTests(AppTestCase):
         self.client.post("/delete_account", data=dict(email="bye@vsteschenko.me"))
         token = self.last_token("delete_account")
 
-        page = self.client.get(f"/delete_account?token={token}")
+        page = self.client.get("/delete_account/confirm")
         self.assertEqual(page.status_code, 200)
         self.assertTrue(self.query("SELECT 1 FROM users"), "GET must not delete")
 
-        self.client.post("/delete_account", data=dict(token=self.token_in(page.get_data(as_text=True))))
+        self.client.post("/delete_account/confirm", data=dict(token=token))
         self.assertFalse(self.query("SELECT 1 FROM users"))
 
     def test_bad_token(self):
-        self.assertEqual(self.client.get("/delete_account?token=nope").status_code, 400)
+        self.assertEqual(self.client.post("/delete_account/confirm", data=dict(token="nope")).status_code, 400)
 
 
 class StaleSessionTests(AppTestCase):
