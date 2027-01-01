@@ -60,14 +60,14 @@ def _deliver(email, subject, sender_name, body_html, log_label):
 
 
 def send_verification_email(email, token):
-    url = f"{current_app.config['BASE_URL']}/verify?token={quote(token)}"
+    url = f"{current_app.config['BASE_URL']}/verify#{quote(token)}"
     _send(email, "Verify your email", "Ledger",
           f'<p>Hi!</p><p>Verify your email by clicking the link below:</p><a href="{url}">Verify Email</a>',
           "Verification")
 
 
 def send_reset_password_email(email, token):
-    url = f"{current_app.config['BASE_URL']}/reset_password?token={quote(token)}"
+    url = f"{current_app.config['BASE_URL']}/reset_password#{quote(token)}"
     _send(email, "Password Reset Request", "Slava",
           f'<p>Hi!</p><p>To reset your password, click the link below:</p><a href="{url}">Reset Password</a>'
           '<p>If you did not ask for this, you can ignore this email.</p>',
@@ -75,7 +75,7 @@ def send_reset_password_email(email, token):
 
 
 def send_delete_account_email(email, token):
-    url = f"{current_app.config['BASE_URL']}/delete_account?token={quote(token)}"
+    url = f"{current_app.config['BASE_URL']}/delete_account/confirm#{quote(token)}"
     _send(email, "Ledger Delete Account Request", "Slava",
           '<p>Hi!</p><p>You have requested to delete your account. This action is irreversible and will '
           'permanently remove all your data.</p><p>To confirm account deletion, click the link below:</p>'

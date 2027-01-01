@@ -1,17 +1,17 @@
 To: me@vsteschenko.me
 From: Ledger <slava@vsteschenko.me>
 Subject: Verify your email
-<html><body><p>Hi!</p><p>Verify your email by clicking the link below:</p><a href="http://127.0.0.1:5001/verify?token=TOKEN">Verify Email</a></body></html>
+<html><body><p>Hi!</p><p>Verify your email by clicking the link below:</p><a href="http://127.0.0.1:5001/verify#secret-code">Verify Email</a></body></html>
 
 To: me@vsteschenko.me
 From: Slava <slava@vsteschenko.me>
 Subject: Password Reset Request
-<html><body><p>Hi!</p><p>To reset your password, click the link below:</p><a href="http://127.0.0.1:5001/reset_password?token=TOKEN">Reset Password</a><p>If you did not ask for this, you can ignore this email.</p></body></html>
+<html><body><p>Hi!</p><p>To reset your password, click the link below:</p><a href="http://127.0.0.1:5001/reset_password#secret-code">Reset Password</a><p>If you did not ask for this, you can ignore this email.</p></body></html>
 
 To: me@vsteschenko.me
 From: Slava <slava@vsteschenko.me>
 Subject: Ledger Delete Account Request
-<html><body><p>Hi!</p><p>You have requested to delete your account. This action is irreversible and will permanently remove all your data.</p><p>To confirm account deletion, click the link below:</p><a href="http://127.0.0.1:5001/delete_account?token=TOKEN">Delete account</a></body></html>
+<html><body><p>Hi!</p><p>You have requested to delete your account. This action is irreversible and will permanently remove all your data.</p><p>To confirm account deletion, click the link below:</p><a href="http://127.0.0.1:5001/delete_account/confirm#secret-code">Delete account</a></body></html>
 
 To: me@vsteschenko.me
 From: Ledger <slava@vsteschenko.me>

@@ -1,5 +1,6 @@
-from flask import g, request, render_template, session, redirect, url_for, jsonify
+from flask import g, request, render_template, redirect, url_for, jsonify
 from app import app
+from CRUD.user import signed_in
 from datetime import date, datetime, timedelta
 from calendar import monthrange
 from store import entries as store
@@ -60,78 +61,74 @@ def month_page(user_id, viewed):
 
 
 @app.route('/', methods=['GET', 'POST'])
+@signed_in
 def index():
-    if 'email' in session:
-        email = session["email"]
-        user_id = g.user_id
+    email = g.email
+    user_id = g.user_id
 
-        today = datetime.now()
-        if request.method == 'GET' and 'day' not in request.args:
-            return month_page(user_id, viewed_date())
+    today = datetime.now()
+    if request.method == 'GET' and 'day' not in request.args:
+        return month_page(user_id, viewed_date())
 
-        # type=int falls back to the default instead of crashing on junk input
-        current_year = request.args.get('year', default=today.year, type=int)
-        current_month = request.args.get('month', default=today.month, type=int)
-        current_day = request.args.get('day', default=today.day, type=int)
-        if not 1900 <= current_year <= 2200:
-            current_year = today.year
+    # type=int falls back to the default instead of crashing on junk input
+    current_year = request.args.get('year', default=today.year, type=int)
+    current_month = request.args.get('month', default=today.month, type=int)
+    current_day = request.args.get('day', default=today.day, type=int)
+    if not 1900 <= current_year <= 2200:
+        current_year = today.year
 
-        if 'month' in request.args:
+    if 'month' in request.args:
+        if current_month < 1:
+            current_month = 12
+            current_year -= 1
+        elif current_month > 12:
+            current_month = 1
+            current_year += 1
+
+    if not 1 <= current_month <= 12:
+        current_month = today.month
+
+    if 'day' in request.args:
+        days_in_month = monthrange(current_year, current_month)[1]
+        if current_day < 1:
+            current_month -= 1
             if current_month < 1:
                 current_month = 12
                 current_year -= 1
-            elif current_month > 12:
+            current_day = monthrange(current_year, current_month)[1]
+        elif current_day > days_in_month:
+            current_month += 1
+            if current_month > 12:
                 current_month = 1
                 current_year += 1
-        
-        if not 1 <= current_month <= 12:
-            current_month = today.month
+            current_day = 1
 
-        if 'day' in request.args:
-            days_in_month = monthrange(current_year, current_month)[1]
-            if current_day < 1:
-                current_month -= 1
-                if current_month < 1:
-                    current_month = 12
-                    current_year -= 1
-                current_day = monthrange(current_year, current_month)[1]
-            elif current_day > days_in_month:
-                current_month += 1
-                if current_month > 12:
-                    current_month = 1
-                    current_year += 1
-                current_day = 1
+    # e.g. ?month=2 on the 31st: keep the day inside the month
+    current_day = min(max(current_day, 1), monthrange(current_year, current_month)[1])
 
-        # e.g. ?month=2 on the 31st: keep the day inside the month
-        current_day = min(max(current_day, 1), monthrange(current_year, current_month)[1])
+    if request.method == 'POST':
+        tx, error = parse_transaction_form(request.form, current_year, current_month, current_day)
+        if error:
+            return {'error': error}, 400
+        store.add(user_id, tx)
 
-        if request.method == 'POST':
-            tx, error = parse_transaction_form(request.form, current_year, current_month, current_day)
-            if error:
-                return {'error': error}, 400
-            store.add(user_id, tx)
+        app.logger.info(f'{email} -- Added transaction')
 
-            app.logger.info(f'{email} -- Added transaction')
-
-            return redirect(url_for("index", month=current_month, day=current_day, year=current_year))
-        viewed = date(current_year, current_month, current_day)
-        entries = store.between(user_id, viewed, viewed)
-        return render_template('day.html', viewed=viewed, previous=viewed - timedelta(days=1), next=viewed + timedelta(days=1),
-                               entries=entries, spent=total(entries, 'expense'), income=total(entries, 'income'))
-    else:
-        return redirect(url_for('login'))
+        return redirect(url_for("index", month=current_month, day=current_day, year=current_year))
+    viewed = date(current_year, current_month, current_day)
+    entries = store.between(user_id, viewed, viewed)
+    return render_template('day.html', viewed=viewed, previous=viewed - timedelta(days=1), next=viewed + timedelta(days=1),
+                           entries=entries, spent=total(entries, 'expense'), income=total(entries, 'income'))
 
 @app.route('/report', methods=['GET', 'POST'])
+@signed_in
 def report():
-    if 'email' not in session:
-        return redirect(url_for('login'))
     return month_page(g.user_id, viewed_date())
 
 
 @app.route('/annual_report', methods=["GET", "POST"])
+@signed_in
 def annual_report():
-    if 'email' not in session:
-        return redirect(url_for('login'))
     year = viewed_date().year
     totals, categories = store.year_totals(g.user_id, year)
     months = [{'first': date(year, number, 1), 'spent': totals.get((number, 'expense'), 0),
@@ -147,10 +144,9 @@ def entry_id_from_form():
 
 
 @app.route('/delete_tx', methods=['POST'])
+@signed_in
 def delete_tx():
-    if 'email' not in session:
-        return redirect(url_for('login'))
-    email = session["email"]
+    email = g.email
     entry_id = entry_id_from_form()
     if entry_id is None:
         return {'error': 'Invalid request'}, 400
@@ -162,10 +158,9 @@ def delete_tx():
 
 
 @app.route('/update_tx', methods=['POST'])
+@signed_in
 def update_tx():
-    if 'email' not in session:
-        return redirect(url_for('login'))
-    email = session['email']
+    email = g.email
     entry_id = entry_id_from_form()
     parsed = date_args(request.form)
     if entry_id is None or parsed is None:
@@ -186,13 +181,12 @@ def ledger():
     return render_template('ledger.html')
 
 @app.route("/transactions_by_categories_year", methods=['GET'])
+@signed_in
 def transactions_by_categories_year():
-    if "email" not in session:
-        return redirect(url_for("index"))
     type = request.args.get("type", "expense")
     if type not in ("expense", "income"):
         return jsonify({"error": "invalid type"}), 400
-    
+
     category = request.args.get("category")
     parsed = date_args(request.args, need_day=False, need_month=False)
     if parsed is None:
@@ -212,13 +206,12 @@ def transactions_by_categories_year():
     ]
     return jsonify(transactions)
 
-@app.route('/search', methods=['GET'])
+@app.route('/search', methods=['GET', 'POST'])
+@signed_in
 def search_transactions():
-    if 'email' not in session:
-        return redirect(url_for('login'))
 
-    email = session["email"]
-    query = request.args.get('q', '', type=str).strip()
+    email = g.email
+    query = request.form.get('q', '').strip()
     transactions = []
     error = None
 

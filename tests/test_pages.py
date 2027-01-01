@@ -17,7 +17,8 @@ class PageTests(AppTestCase):
         return self.client.post(f"/?year={YEAR}&month=3&day={day}", data=data)
 
     def page(self, url):
-        response = self.client.get(url)
+        url, _, text = url.partition(" ")  # "/search cafe" sends the search form
+        response = self.client.post(url, data=dict(q=text)) if text else self.client.get(url)
         self.assertEqual(response.status_code, 200)
         return response.get_data(as_text=True)
 
@@ -77,7 +78,7 @@ class PageTests(AppTestCase):
 
     def test_user_text_is_escaped(self):
         self.add(place='<script>x</script>" onclick="x', comment="<img src=x>")
-        for url in (f"/?year={YEAR}&month=3", f"/?year={YEAR}&month=3&day=4", "/search?q=%3Cscript"):
+        for url in (f"/?year={YEAR}&month=3", f"/?year={YEAR}&month=3&day=4", "/search <script"):
             with self.subTest(url=url):
                 html = self.page(url)
                 self.assertIn("&lt;script&gt;x", html)
@@ -88,9 +89,9 @@ class PageTests(AppTestCase):
     def test_other_users_entries_are_not_shown(self):
         self.add(place="secret place")
         self.create_verified_user("other@vsteschenko.me")
-        self.client.get("/logout")
+        self.client.post("/logout")
         self.login("other@vsteschenko.me")
-        for url in (f"/?year={YEAR}&month=3", f"/?year={YEAR}&month=3&day=4", "/search?q=secret",
+        for url in (f"/?year={YEAR}&month=3", f"/?year={YEAR}&month=3&day=4", "/search secret",
                     f"/transactions_by_categories_year?category=grocery&year={YEAR}"):
             with self.subTest(url=url):
                 self.assertNotIn("secret place", self.page(url))

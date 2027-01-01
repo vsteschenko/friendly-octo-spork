@@ -29,7 +29,7 @@
     <summary class="icon" aria-label="Account"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4a4 4 0 1 0 0 8a4 4 0 0 0 0-8M4 21c0-4 4-6 8-6s8 2 8 6"/></svg></summary>
     <div><p>me@vsteschenko.me</p>
       <a href="/change_password">Change password</a>
-      <a href="/logout">Sign out</a>
+      <form method="post" action="/logout"><input type="hidden" name="csrf_token" value="TOKEN"><button>Sign out</button></form>
       <a href="/delete_account">Delete account</a></div>
   </details>
 </header>

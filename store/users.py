@@ -1,6 +1,7 @@
 """Accounts and the secret codes sent by email."""
 from datetime import datetime, timedelta, timezone
 
+from store import sessions
 from store.db import transaction
 from tokens import generate_token, hash_token
 
@@ -61,11 +62,23 @@ def confirm_email(user_id, password_hash):
     return True
 
 
-def set_password(user_id, password_hash):
-    """Also cancels a reset link that is still waiting in someone's inbox."""
+def convert_password(user_id, old_hash, new_hash):
+    """The same password, stored another way. Returns False if it was changed meanwhile."""
     with transaction() as con:
-        con.execute("UPDATE users SET password_hash = %s WHERE id = %s", (password_hash, user_id))
+        return con.execute("UPDATE users SET password_hash = %s WHERE id = %s AND password_hash = %s",
+                           (new_hash, user_id, old_hash)).rowcount == 1
+
+
+def set_password(user_id, old_hash, new_hash):
+    """Also signs out everywhere and cancels a reset link that is still waiting in someone's inbox.
+    Returns False if the old password was changed meanwhile."""
+    with transaction() as con:
+        if con.execute("UPDATE users SET password_hash = %s WHERE id = %s AND password_hash = %s",
+                       (new_hash, user_id, old_hash)).rowcount != 1:
+            return False
+        sessions.end_all(con, user_id)
         con.execute("DELETE FROM tokens WHERE user_id = %s AND purpose = 'reset'", (user_id,))
+    return True
 
 
 def _use_code(con, code, purpose):
@@ -75,11 +88,12 @@ def _use_code(con, code, purpose):
 
 
 def reset_password(code, password_hash):
-    """Returns False if the code no longer works."""
+    """Also signs out everywhere. Returns False if the code no longer works."""
     with transaction() as con:
         user_id = _use_code(con, code, "reset")
         if user_id:
             con.execute("UPDATE users SET password_hash = %s WHERE id = %s", (password_hash, user_id))
+            sessions.end_all(con, user_id)
         return bool(user_id)
 
 

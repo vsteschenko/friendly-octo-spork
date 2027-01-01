@@ -38,7 +38,7 @@ class CsrfTests(AppTestCase):
 
     def test_login_page_restored_without_its_cookie_offers_a_working_form(self):
         token = self.open_login()
-        self.client.delete_cookie("session")
+        self.client.delete_cookie("ledger")
         response = self.log_in(token)
         html = response.get_data(as_text=True)
         self.assertEqual(response.status_code, 400)

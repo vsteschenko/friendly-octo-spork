@@ -1,14 +1,15 @@
 {% extends "auth.html" %}
-{% from "fields.html" import field %}
+{% from "fields.html" import field, link_code, no_code %}
 {% block title %}Delete account · Ledger{% endblock %}
 {% block card %}
 <h1>Delete your account</h1>
 {% if success %}<p class="note" role="status">{{ success }}</p>
-{% elif confirm_token %}
+{% elif confirm %}
 <p><b>Last step.</b> This permanently deletes your account and all your entries. It cannot be undone.</p>
-<form method="post" action="{{ url_for('delete_account') }}">
+{{ no_code('') }}
+<form method="post" action="{{ url_for('confirm_deletion') }}" hidden>
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-  <input type="hidden" name="token" value="{{ confirm_token }}">
+{{ link_code('') }}
   <button class="btn danger">Delete my account for good</button>
 </form>
 <p class="links"><a href="{{ url_for('index') }}">Cancel, keep my account</a></p>

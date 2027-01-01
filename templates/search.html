@@ -3,7 +3,8 @@
 {% block main %}
 <div class="narrow">
 <h1 class="page">Search</h1>
-<form method="get" action="{{ url_for('search_transactions') }}" class="find" role="search">
+<form method="post" action="{{ url_for('search_transactions') }}" class="find" role="search">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <label><span class="sr">Place</span><input type="search" name="q" value="{{ query }}" placeholder="Search by place" maxlength="80" autocomplete="off" {% if not query %}autofocus{% endif %}></label>
   <button class="btn">Search</button>
 </form>

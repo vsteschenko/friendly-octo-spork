@@ -37,6 +37,32 @@
     sort.addEventListener("change", (e) => { sessionStorage.setItem("sort", e.target.value); sortAll(); });
   }
 
+  // The search text stays out of the address the server sees, and after "#" it survives Back and Reload
+  let searches = 0;
+  const search = async () => {
+    const number = ++searches, form = document.querySelector(".find");
+    try {
+      form.q.value = decodeURIComponent(location.hash.slice(1));
+      const response = await fetch(form.action, { method: "POST", body: new FormData(form) });
+      if (response.redirected) { location.href = response.url; return; }
+      if (!response.ok) throw new Error(response.status);
+      const page = new DOMParser().parseFromString(await response.text(), "text/html");
+      if (number === searches) document.querySelector("main").replaceWith(page.querySelector("main"));
+    } catch {
+      if (number === searches) location.replace(location.pathname); // an empty form that works
+    }
+  };
+  if (document.querySelector(".find")) {
+    document.addEventListener("submit", (e) => {
+      if (!e.target.matches(".find")) return;
+      e.preventDefault();
+      const hash = `#${encodeURIComponent(e.target.q.value.trim())}`;
+      if (hash === location.hash) search(); else location.hash = hash;
+    });
+    addEventListener("hashchange", search);
+    if (location.hash) search();
+  }
+
   // Category cards
   const loadYearEntries = async (button) => {
     const list = button.closest(".card").querySelector("ul");

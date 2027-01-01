@@ -17,7 +17,7 @@
 - **Backend:** Flask
 - **Database:** PostgreSQL 14
 - **Frontend:** Jinja templates, one CSS file and one JavaScript file, no third-party libraries or CDNs
-- **Authentication:** Flask + bcrypt
+- **Authentication:** Flask, passwords stored with Argon2id
 - **Email:** Brevo transactional API
 
 ---
@@ -42,7 +42,6 @@
    FLASK_ENV=development
    DATABASE_URL=dbname=ledger user=ledger_app
    SECRET_KEY=<output of: python -c "import secrets; print(secrets.token_hex(32))">
-   BCRYPT_ROUNDS=12
    BREVO_API_KEY=<optional locally; without it emails fail and are logged>
    # LOG_FILE=app.log   (optional: also write logs to a file)
    ```
@@ -83,8 +82,12 @@ and publishes it as `ghcr.io/vsteschenko/friendly-octo-spork:<commit>`; the scri
 backs up the database, tries new migrations and undoes them, runs them, starts the new version and goes
 back to the previous one if it doesn't answer.
 
-The container gets `DATABASE_URL`, `SECRET_KEY`, `BCRYPT_ROUNDS` and `BREVO_API_KEY`. Its file
+The container gets `DATABASE_URL`, `SECRET_KEY` and `BREVO_API_KEY`. Its file
 system is read-only except `/tmp`, and PostgreSQL recognises it by its user (build argument `APP_UID`).
+
+`utils/known_passwords.txt` holds leaked passwords that new accounts can't use: the lines with 10 or more
+characters of `Pwdb_top-1000000.txt` from [SecLists](https://github.com/danielmiessler/SecLists) (MIT licence,
+Copyright (c) 2018 Daniel Miessler).
 
 Rate limits use the client IP from nginx. The nginx `location` that proxies to the app
 must contain `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`, and nothing

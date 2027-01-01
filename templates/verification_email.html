@@ -1,13 +1,14 @@
 {% extends "auth.html" %}
-{% from "fields.html" import field %}
+{% from "fields.html" import field, link_code, no_code %}
 {% block title %}Confirm email · Ledger{% endblock %}
 {% block card %}
-{% if token %}
+{% if not message %}
 <h1>Confirm your email</h1>
 <p>Enter the password you chose when you signed up.</p>
-<form method="post" action="{{ url_for('verify') }}">
+{{ no_code(token) }}
+<form method="post" action="{{ url_for('verify') }}"{{ ' hidden' if not token }}>
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-  <input type="hidden" name="token" value="{{ token }}">
+{{ link_code(token) }}
   {{ field('Password', 'password', 'password', 'current-password') }}
   {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
   <button class="btn">Confirm</button>

@@ -12,9 +12,9 @@
   <a class="icon" href="{{ url_for('search_transactions') }}" aria-label="Search">{{ ui.icon('search') }}</a>
   <details class="menu">
     <summary class="icon" aria-label="Account">{{ ui.icon('user') }}</summary>
-    <div><p>{{ session.email }}</p>
+    <div><p>{{ g.email }}</p>
       <a href="{{ url_for('change_password') }}">Change password</a>
-      <a href="{{ url_for('logout') }}">Sign out</a>
+      <form method="post" action="{{ url_for('logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button>Sign out</button></form>
       <a href="{{ url_for('delete_account') }}">Delete account</a></div>
   </details>
 </header>
