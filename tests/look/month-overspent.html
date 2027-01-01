@@ -1,0 +1,138 @@
+<!-- 200 month.html -->
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#e9e4ff">
+  <title>February 2026 · Ledger</title>
+  <link rel="preload" href="/static/fonts/sora-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/static/app.css">
+  <link rel="apple-touch-icon" href="/static/apple-touch-icon.png" sizes="180x180">
+  <link rel="icon" href="/static/icon-32.png" type="image/png">
+  <link rel="icon" href="/static/icon.svg" sizes="any" type="image/svg+xml">
+  
+</head>
+<body class="">
+
+<header class="top">
+  <a class="logo" href="/">Ledger</a>
+  
+  <nav aria-label="Period">
+    <a id="today" href="/?year=2026&amp;month=3&amp;day=31" >Day</a>
+    <a href="/?year=2026&amp;month=2" aria-current="page">Month</a>
+    <a href="/annual_report?year=2026" >Year</a>
+  </nav>
+  <a class="icon" href="/search" aria-label="Search"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14a7 7 0 0 0 0-14M16 16l5 5"/></svg></a>
+  <details class="menu">
+    <summary class="icon" aria-label="Account"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4a4 4 0 1 0 0 8a4 4 0 0 0 0-8M4 21c0-4 4-6 8-6s8 2 8 6"/></svg></summary>
+    <div><p>me@vsteschenko.me</p>
+      <a href="/change_password">Change password</a>
+      <a href="/logout">Sign out</a>
+      <a href="/delete_account">Delete account</a></div>
+  </details>
+</header>
+<main>
+<div class="period">
+  <a class="icon" href="/?year=2026&amp;month=1" aria-label="Previous month"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
+  <span>February 2026</span>
+  <a class="icon" href="/?year=2026&amp;month=3" aria-label="Next month"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a>
+</div>
+
+<section class="totals">
+  <div><p>Spent in February</p><h1>41.30 €</h1></div>
+  <dl><div><dt>Income</dt><dd>40.00 €</dd></div>
+    <div><dt>Overspent</dt><dd>1.30 €</dd></div></dl>
+</section>
+
+
+
+<fieldset class="sort" id="sort"><legend class="sr">Sort entries by</legend>
+  <span aria-hidden="true">Sort entries by</span>
+  <div class="switch"><label><input type="radio" name="sort" value="date" autocomplete="off" checked><span>Date</span></label>
+    <label><input type="radio" name="sort" value="amount" autocomplete="off"><span>Amount</span></label></div>
+</fieldset>
+
+<div class="cards" id="cards">
+  
+  <section class="card c-dining">
+    <h2><button type="button" data-open aria-expanded="false"><span>Dining Out</span><span class="sum">41.30 €</span></button></h2>
+    <div class="inside"><ul data-sort>
+<li>
+  <button type="button" class="entry" data-entry data-id="3" data-type="expense" data-category="dining"
+          data-amount="41.30" data-place="February cafe" data-comment=""
+          data-date="2026-02-28" data-time="23:59">
+    
+    <span class="what"><b>February cafe</b></span>
+    <small>28 Feb</small>
+    <b class="sum">41.30 €</b>
+  </button>
+</li>
+</ul>
+    </div>
+  </section>
+  
+  <section class="card c-income">
+    <h2><button type="button" data-open aria-expanded="false"><span>Refunds</span><span class="sum">+40.00 €</span></button></h2>
+    <div class="inside"><ul data-sort>
+<li>
+  <button type="button" class="entry" data-entry data-id="9" data-type="income" data-category="refunds"
+          data-amount="40.00" data-place="" data-comment=""
+          data-date="2026-02-02" data-time="10:00">
+    
+    <span class="what"><b>Refunds</b></span>
+    <small>2 Feb</small>
+    <b class="sum">40.00 €</b>
+  </button>
+</li>
+</ul>
+    </div>
+  </section>
+  
+</div>
+
+</main>
+
+<div class="add"><button type="button" class="btn" id="add" data-date="2026-02-01" data-month>Add entry</button></div>
+
+<dialog id="dialog" aria-labelledby="dialog-title">
+  <form id="entry-form" method="post" action="/" data-add="/" data-edit="/update_tx" data-delete="/delete_tx">
+    <input type="hidden" name="csrf_token" value="TOKEN">
+    <input type="hidden" name="tx_id">
+    <input type="hidden" name="tx_time">
+    <div class="dialog-top"><h2 id="dialog-title">New entry</h2>
+      <button type="button" class="icon" id="close" aria-label="Close"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="switch">
+      <label><input type="radio" name="type" value="expense" checked><span>Expense</span></label>
+      <label><input type="radio" name="type" value="income"><span>Income</span></label>
+    </div>
+    <div class="card paper" id="paper">
+      <h3 id="paper-title">Choose a category</h3>
+      <label class="amount"><span class="sr">Amount in euros</span>
+        <input name="amount" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00" maxlength="13" required><span aria-hidden="true">€</span></label>
+      <label><span class="sr">Place</span><input name="place" type="text" maxlength="100" autocomplete="off" placeholder="Place"></label>
+      <label><span class="sr">Date</span><input name="date" type="date" min="1900-01-01" max="2200-12-31" required></label>
+      <label><span class="sr">Comment</span><input name="comment" type="text" maxlength="250" autocomplete="off" placeholder="Comment"></label>
+    </div>
+    
+    <fieldset class="chips" data-kind="expense" ><legend class="sr">Category</legend>
+      <label class="c-beauty"><input type="radio" name="expense-category" value="beauty"><span>Beauty &amp; Personal Care</span></label><label class="c-education"><input type="radio" name="expense-category" value="education"><span>Childcare &amp; Education</span></label><label class="c-credit_card"><input type="radio" name="expense-category" value="credit_card"><span>Credit Card Payments</span></label><label class="c-dining"><input type="radio" name="expense-category" value="dining"><span>Dining Out</span></label><label class="c-entertainment"><input type="radio" name="expense-category" value="entertainment"><span>Entertainment</span></label><label class="c-gifts"><input type="radio" name="expense-category" value="gifts"><span>Gifts &amp; Donations</span></label><label class="c-grocery"><input type="radio" name="expense-category" value="grocery"><span>Grocery</span></label><label class="c-health"><input type="radio" name="expense-category" value="health"><span>Health &amp; Fitness</span></label><label class="c-home_maintenance"><input type="radio" name="expense-category" value="home_maintenance"><span>Home Maintenance</span></label><label class="c-insurance"><input type="radio" name="expense-category" value="insurance"><span>Insurance</span></label><label class="c-loans"><input type="radio" name="expense-category" value="loans"><span>Loan Payments</span></label><label class="c-pets"><input type="radio" name="expense-category" value="pets"><span>Pets</span></label><label class="c-rent"><input type="radio" name="expense-category" value="rent"><span>Rent</span></label><label class="c-savings"><input type="radio" name="expense-category" value="savings"><span>Savings &amp; Investments</span></label><label class="c-shopping"><input type="radio" name="expense-category" value="shopping"><span>Shopping</span></label><label class="c-subscriptions"><input type="radio" name="expense-category" value="subscriptions"><span>Subscriptions &amp; Memberships</span></label><label class="c-transport"><input type="radio" name="expense-category" value="transport"><span>Transportation</span></label><label class="c-taxes"><input type="radio" name="expense-category" value="taxes"><span>Taxes</span></label><label class="c-travel"><input type="radio" name="expense-category" value="travel"><span>Travel</span></label><label class="c-utilities"><input type="radio" name="expense-category" value="utilities"><span>Utilities</span></label><label class="c-work"><input type="radio" name="expense-category" value="work"><span>Work</span></label><label class="c-other"><input type="radio" name="expense-category" value="other"><span>Other</span></label>
+    </fieldset>
+    
+    <fieldset class="chips" data-kind="income" hidden><legend class="sr">Category</legend>
+      <label class="c-income"><input type="radio" name="income-category" value="business"><span>Business Income</span></label><label class="c-income"><input type="radio" name="income-category" value="dividends"><span>Dividends</span></label><label class="c-income"><input type="radio" name="income-category" value="freelance"><span>Freelance</span></label><label class="c-income"><input type="radio" name="income-category" value="gifts"><span>Gifts</span></label><label class="c-income"><input type="radio" name="income-category" value="government_benefits"><span>Government Benefits</span></label><label class="c-income"><input type="radio" name="income-category" value="investments"><span>Investments</span></label><label class="c-income"><input type="radio" name="income-category" value="refunds"><span>Refunds</span></label><label class="c-income"><input type="radio" name="income-category" value="rental_income"><span>Rental Income</span></label><label class="c-income"><input type="radio" name="income-category" value="salary"><span>Salary</span></label><label class="c-income"><input type="radio" name="income-category" value="other"><span>Other</span></label>
+    </fieldset>
+    
+    <div class="pad" aria-label="Number pad">
+      <button type="button" data-key="1">1</button><button type="button" data-key="2">2</button><button type="button" data-key="3">3</button><button type="button" data-key="4">4</button><button type="button" data-key="5">5</button><button type="button" data-key="6">6</button><button type="button" data-key="7">7</button><button type="button" data-key="8">8</button><button type="button" data-key="9">9</button><button type="button" data-key=".">.</button><button type="button" data-key="0">0</button>
+      <button type="button" data-key="back" aria-label="Delete last digit">←</button>
+    </div>
+    <p class="error" id="form-error" role="alert" hidden></p>
+    <div class="save"><button type="button" class="btn quiet" id="delete" hidden>Delete</button><button class="btn" id="save">Save</button></div>
+  </form>
+</dialog>
+<script src="/static/app.js"></script>
+
+</body>
+</html>

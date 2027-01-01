@@ -1,0 +1,38 @@
+<!-- 200 delete_account.html -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#e9e4ff">
+  <title>Delete account · Ledger</title>
+  <link rel="preload" href="/static/fonts/sora-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/static/app.css">
+  <link rel="apple-touch-icon" href="/static/apple-touch-icon.png" sizes="180x180">
+  <link rel="icon" href="/static/icon-32.png" type="image/png">
+  <link rel="icon" href="/static/icon.svg" sizes="any" type="image/svg+xml">
+  
+</head>
+<body class="auth">
+
+<main>
+  <a class="logo" href="/">Ledger</a>
+  <div class="deck"><div class="card white">
+<h1>Delete your account</h1>
+
+<p>This removes your account and every entry in it, and cannot be undone. Type your email and we will send you a link to confirm.</p>
+<form method="post" action="/delete_account">
+  <input type="hidden" name="csrf_token" value="TOKEN">
+  
+<label class="field"><span>Your email</span><input type="email" name="email" autocomplete="off" required></label>
+
+  <p class="error" role="alert">Too many requests. Please try again later.</p>
+  <button class="btn danger">Email me the link</button>
+</form>
+<p class="links"><a href="/">Cancel, keep my account</a></p>
+
+</div></div>
+</main>
+
+</body>
+</html>

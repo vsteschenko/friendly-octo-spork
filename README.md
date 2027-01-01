@@ -52,6 +52,9 @@
 
 5. **Tests:** `pytest -q`
 
+`tests/look/` holds every page as it looks with made-up data, and the tests fail if one changes.
+After a change you wanted, run `UPDATE_LOOK=1 pytest tests/test_look.py` and read the diff before committing.
+
 ---
 
 ## Deploying
