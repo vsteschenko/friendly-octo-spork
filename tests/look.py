@@ -70,7 +70,8 @@ class LookTestCase(AppTestCase):
     maxDiff = None
 
     def setUp(self):
-        clock = freeze_time(NOW)
+        # The pool of connections measures real waiting time
+        clock = freeze_time(NOW, ignore=["psycopg", "psycopg_pool"])
         clock.start()
         self.addCleanup(clock.stop)
         super().setUp()

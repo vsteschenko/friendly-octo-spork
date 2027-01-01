@@ -1,9 +1,8 @@
-from flask import request, render_template, session, redirect, url_for, jsonify
+from flask import g, request, render_template, session, redirect, url_for, jsonify
 from app import app
-from utils.utils import get_user_id
 from datetime import date, datetime, timedelta
 from calendar import monthrange
-from db import get_db
+from store import entries as store
 from utils.categories import category_name, income_category_name
 from utils.money import to_euros
 from utils.validation import parse_transaction_form
@@ -36,28 +35,6 @@ def viewed_date():
     return date(year, month, min(max(day, 1), monthrange(year, month)[1]))
 
 
-def as_entries(rows):
-    """Rows of (id, type, category, amount_cents, timestamp, place, comment) as dicts for the templates."""
-    return [{
-        'id': row[0], 'type': row[1], 'category': row[2], 'cents': abs(row[3]),
-        'when': datetime.fromisoformat(row[4]),
-        'place': row[5] or '', 'comment': row[6] or '',
-    } for row in rows]
-
-
-def load_entries(user_id, first, last):
-    cur = get_db().cursor()
-    cur.execute("""
-        SELECT id, type, category, amount_cents, timestamp, place, comment
-        FROM transactions
-        WHERE user_id = ? AND timestamp BETWEEN ? AND ?
-        ORDER BY timestamp DESC, id DESC
-        """, (user_id, f"{first} 00:00:00", f"{last} 23:59:59"))
-    rows = cur.fetchall()
-    cur.close()
-    return as_entries(rows)
-
-
 def total(entries, tx_type):
     return sum(e['cents'] for e in entries if e['type'] == tx_type)
 
@@ -76,7 +53,7 @@ def category_cards(entries, tx_type):
 def month_page(user_id, viewed):
     first = viewed.replace(day=1)
     last = first.replace(day=monthrange(first.year, first.month)[1])
-    entries = load_entries(user_id, first, last)
+    entries = store.between(user_id, first, last)
     return render_template('month.html', first=first, previous=first - timedelta(days=1), next=last + timedelta(days=1),
                            spent=total(entries, 'expense'), income=total(entries, 'income'),
                            cards=category_cards(entries, 'expense') + category_cards(entries, 'income'))
@@ -86,7 +63,7 @@ def month_page(user_id, viewed):
 def index():
     if 'email' in session:
         email = session["email"]
-        user_id = get_user_id(email)
+        user_id = g.user_id
 
         today = datetime.now()
         if request.method == 'GET' and 'day' not in request.args:
@@ -132,17 +109,13 @@ def index():
             tx, error = parse_transaction_form(request.form, current_year, current_month, current_day)
             if error:
                 return {'error': error}, 400
-            cur = get_db().cursor()
-            cur.execute("INSERT INTO transactions(type,amount_cents,user_id,timestamp,category,place,comment) VALUES(?,?,?,?,?,?,?)",
-                        (tx['type'], tx['amount_cents'], user_id, tx['timestamp'], tx['category'], tx['place'], tx['comment']))
-            get_db().commit()
-            cur.close()
+            store.add(user_id, tx)
 
             app.logger.info(f'{email} -- Added transaction')
 
             return redirect(url_for("index", month=current_month, day=current_day, year=current_year))
         viewed = date(current_year, current_month, current_day)
-        entries = load_entries(user_id, viewed, viewed)
+        entries = store.between(user_id, viewed, viewed)
         return render_template('day.html', viewed=viewed, previous=viewed - timedelta(days=1), next=viewed + timedelta(days=1),
                                entries=entries, spent=total(entries, 'expense'), income=total(entries, 'income'))
     else:
@@ -152,7 +125,7 @@ def index():
 def report():
     if 'email' not in session:
         return redirect(url_for('login'))
-    return month_page(get_user_id(session['email']), viewed_date())
+    return month_page(g.user_id, viewed_date())
 
 
 @app.route('/annual_report', methods=["GET", "POST"])
@@ -160,76 +133,53 @@ def annual_report():
     if 'email' not in session:
         return redirect(url_for('login'))
     year = viewed_date().year
-    entries = load_entries(get_user_id(session['email']), date(year, 1, 1), date(year, 12, 31))
-    months = []
-    for number in range(1, 13):
-        in_month = [e for e in entries if e['when'].month == number]
-        months.append({'first': date(year, number, 1), 'spent': total(in_month, 'expense'),
-                       'income': total(in_month, 'income')})
+    totals, categories = store.year_totals(g.user_id, year)
+    months = [{'first': date(year, number, 1), 'spent': totals.get((number, 'expense'), 0),
+               'income': totals.get((number, 'income'), 0)} for number in range(1, 13)]
     return render_template('year.html', year=year, months=months, peak=max(m['spent'] for m in months),
-                           spent=total(entries, 'expense'), income=total(entries, 'income'),
-                           cards=category_cards(entries, 'expense') + category_cards(entries, 'income'))
+                           spent=sum(m['spent'] for m in months), income=sum(m['income'] for m in months),
+                           cards=sorted(categories, key=lambda card: card['type'] == 'income'))
+
+def entry_id_from_form():
+    """None if it can't be an id."""
+    entry_id = request.form.get('tx_id', type=int)
+    return entry_id if entry_id is not None and 0 < entry_id < 2**63 else None
+
 
 @app.route('/delete_tx', methods=['POST'])
 def delete_tx():
-    if 'email' in session:
-        email = session["email"]
-        tx_id = request.form['tx_id']
-        user_id = get_user_id(email)
-        if user_id is None:
-            app.logger.warning(f"User with email {email} not found.")
-            return redirect(url_for('login'))
-        
-        cur = get_db().cursor()
-        cur.execute("DELETE FROM transactions WHERE id = ? AND user_id = ?", (tx_id, user_id))
-        get_db().commit()
-        if cur.rowcount == 0:
-            app.logger.warning(f"{email} -- tried to delete transaction {tx_id}, but it doesn't exist.")
-        else:
-            app.logger.info(f"{email} -- deleted transaction {tx_id}")
-        cur.close()
+    if 'email' not in session:
+        return redirect(url_for('login'))
+    email = session["email"]
+    entry_id = entry_id_from_form()
+    if entry_id is None:
+        return {'error': 'Invalid request'}, 400
+    if store.remove(g.user_id, entry_id):
+        app.logger.info(f"{email} -- deleted transaction {entry_id}")
+    else:
+        app.logger.warning(f"{email} -- tried to delete transaction {entry_id}, but it doesn't exist.")
+    return redirect(url_for('index', year=request.form.get('year'), month=request.form.get('month'), day=request.form.get('day')))
 
-        current_year = request.form.get('year')
-        current_month = request.form.get('month')
-        current_day = request.form.get('day')
-        return redirect(url_for('index', year=current_year, month=current_month, day=current_day))
-    return redirect(url_for('login'))
 
 @app.route('/update_tx', methods=['POST'])
 def update_tx():
-    if 'email' in session:
-        email = session['email']
-        user_id = get_user_id(email)
-        tx_id = request.form.get('tx_id', type=int)
-        if tx_id is not None and not 0 < tx_id < 2**63:
-            tx_id = None
-        parsed = date_args(request.form)
-        if tx_id is None or parsed is None:
-            return {'error': 'Invalid request'}, 400
-        current_year, current_month, current_day = parsed
+    if 'email' not in session:
+        return redirect(url_for('login'))
+    email = session['email']
+    entry_id = entry_id_from_form()
+    parsed = date_args(request.form)
+    if entry_id is None or parsed is None:
+        return {'error': 'Invalid request'}, 400
+    year, month, day = parsed
 
-        tx, error = parse_transaction_form(request.form, current_year, current_month, current_day)
-        if error:
-            return {'error': error}, 400
+    tx, error = parse_transaction_form(request.form, year, month, day)
+    if error:
+        return {'error': error}, 400
+    if not store.change(g.user_id, entry_id, tx):
+        return {'error': 'Transaction not found or access denied'}, 404
 
-        cur = get_db().cursor()
-
-        cur.execute("SELECT id FROM transactions WHERE id = ? AND user_id = ?", (tx_id, user_id))
-        if not cur.fetchone():
-            return {'error': 'Transaction not found or access denied'}, 404
-
-        cur.execute("""
-            UPDATE transactions
-            SET type = ?, place = ?, amount_cents = ?, category = ?, timestamp = ?, comment = ?
-            WHERE id = ? AND user_id = ?
-        """, (tx['type'], tx['place'], tx['amount_cents'], tx['category'], tx['timestamp'], tx['comment'], tx_id, user_id))
-        get_db().commit()
-        cur.close()
-
-        app.logger.info(f'{email} -- updated transaction {tx_id}')
-
-        return redirect(url_for('index', year=current_year, month=current_month, day=current_day))
-    return redirect(url_for('login'))
+    app.logger.info(f'{email} -- updated transaction {entry_id}')
+    return redirect(url_for('index', year=year, month=month, day=day))
 
 @app.route("/ledger", methods=['GET'])
 def ledger():
@@ -239,8 +189,6 @@ def ledger():
 def transactions_by_categories_year():
     if "email" not in session:
         return redirect(url_for("index"))
-    email = session['email']
-    user_id = get_user_id(email)
     type = request.args.get("type", "expense")
     if type not in ("expense", "income"):
         return jsonify({"error": "invalid type"}), 400
@@ -253,33 +201,14 @@ def transactions_by_categories_year():
     if not category:
         return jsonify({"error": "category is required"}), 400
 
-    start_of_year = datetime(year, 1, 1, 0, 0, 0).strftime('%Y-%m-%d %H:%M:%S')
-    end_of_year = datetime(year, 12, 31, 23, 59, 59).strftime('%Y-%m-%d %H:%M:%S')
-
-    cur = get_db().cursor()
-    cur.execute(
-        """
-        SELECT amount_cents, timestamp, category, place
-        FROM transactions
-        WHERE user_id=?
-          AND type=?
-          AND category=?
-          AND timestamp BETWEEN ? AND ?
-        ORDER BY timestamp ASC
-        """,
-        (user_id, type, category, start_of_year, end_of_year),
-    )
-    rows = cur.fetchall()
-    cur.close()
-
     transactions = [
         {
-            "amount": to_euros(cents),
-            "timestamp": timestamp,
-            "category": category,
-            "place": place,
+            "amount": to_euros(row["amount_cents"]),
+            "timestamp": row["occurred_at"].isoformat(' ', 'seconds'),
+            "category": row["category"],
+            "place": row["place"],
         }
-        for cents, timestamp, category, place in rows
+        for row in store.in_category(g.user_id, year, type, category)
     ]
     return jsonify(transactions)
 
@@ -289,11 +218,6 @@ def search_transactions():
         return redirect(url_for('login'))
 
     email = session["email"]
-    user_id = get_user_id(email)
-
-    if user_id is None:
-        return redirect(url_for('login'))
-
     query = request.args.get('q', '', type=str).strip()
     transactions = []
     error = None
@@ -303,20 +227,7 @@ def search_transactions():
     elif query and len(query) < 2:
         error = "Please enter at least 2 characters"
     elif query:
-        cur = get_db().cursor()
-        cur.execute("""
-            SELECT id, type, category, amount_cents, timestamp, place, comment
-            FROM transactions
-            WHERE user_id = ?
-              AND place IS NOT NULL
-              AND place != ''
-              AND place LIKE ? COLLATE NOCASE
-            ORDER BY timestamp DESC, id DESC
-            LIMIT 100
-        """, (user_id, f"{query}%"))
-        transactions = as_entries(cur.fetchall())
-        cur.close()
-
+        transactions = store.search(g.user_id, query)
         app.logger.info(f'{email} -- searched transactions')
 
     return render_template(

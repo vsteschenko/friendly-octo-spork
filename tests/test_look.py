@@ -231,10 +231,9 @@ class EntryPagesTests(LookTestCase):
         self.check("search-nothing-found", self.get("/search", q="<b>nowhere"))
         self.check("search-one-result", self.get("/search", q="landlord"))
         self.check("search-any-letter-case", self.get("/search", q="Caf"))
-        # % and _ stand for any letters today. Saved so that a change is a decision, not an accident.
+        # Ordinary characters, not "any letters" as in LIKE
         self.check("search-percent-sign", self.get("/search", q="10%"))
         self.check("search-underscore", self.get("/search", q="M_rket"))
-        # Letters outside A-Z must be typed in the same case, and a backslash is just a character.
         self.check("search-other-alphabet", self.get("/search", q="łódź"))
         self.check("search-backslash", self.get("/search", q="back\\s"))
 

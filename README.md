@@ -15,7 +15,7 @@
 ## Tech Stack
 
 - **Backend:** Flask
-- **Database:** SQLite
+- **Database:** PostgreSQL 14
 - **Frontend:** Jinja templates, one CSS file and one JavaScript file, no third-party libraries or CDNs
 - **Authentication:** Flask + bcrypt
 - **Email:** Brevo transactional API
@@ -40,17 +40,24 @@
 3. **Create `.env`** in the project folder (it is git-ignored, never commit it):
    ```
    FLASK_ENV=development
-   DATABASE=ledger.db
+   DATABASE_URL=dbname=ledger user=ledger_app
    SECRET_KEY=<output of: python -c "import secrets; print(secrets.token_hex(32))">
    BCRYPT_ROUNDS=12
    BREVO_API_KEY=<optional locally; without it emails fail and are logged>
    # LOG_FILE=app.log   (optional: also write logs to a file)
    ```
-   The database tables are created automatically on first start (see `schema.sql`).
 
-4. **Run:** `flask run`
+4. **Create the database** (PostgreSQL 14 must be installed and running):
+   ```
+   createdb -T template0 -E UTF8 --lc-collate=C --lc-ctype=en_US.UTF-8 ledger
+   psql -d ledger -f migrations/roles.sql
+   DATABASE_URL="dbname=ledger user=ledger_owner" python migrate.py
+   ```
+   Run the last line again after pulling new files in `migrations/`.
 
-5. **Tests:** `pytest -q`
+5. **Run:** `flask run`
+
+6. **Tests:** `pytest -q`. They start their own temporary PostgreSQL, or use the one in `TEST_DATABASE_URL`.
 
 `tests/look/` holds every page as it looks with made-up data, and the tests fail if one changes.
 After a change you wanted, run `UPDATE_LOOK=1 pytest tests/test_look.py` and read the diff before committing.
@@ -73,25 +80,26 @@ Pushing to `main` runs the tests and, if they pass, deploys over SSH
 **On the server**, the deploy script and the production compose file are kept outside this
 repository, so a change here can't widen what the container may do. GitHub builds the image
 and publishes it as `ghcr.io/vsteschenko/friendly-octo-spork:<commit>`; the script downloads the one for `main`,
-backs up the database, tries any database upgrade on a copy, starts the new version and goes
+backs up the database, tries new migrations and undoes them, runs them, starts the new version and goes
 back to the previous one if it doesn't answer.
 
-The env file holds `DATABASE=/data/<name>.db`, `SECRET_KEY`, `BCRYPT_ROUNDS` and
-`BREVO_API_KEY`. The container has a read-only file system: it can write only to `/data`
-and `/tmp`, and its user (build argument `APP_UID`) must own the data folder.
+The container gets `DATABASE_URL`, `SECRET_KEY`, `BCRYPT_ROUNDS` and `BREVO_API_KEY`. Its file
+system is read-only except `/tmp`, and PostgreSQL recognises it by its user (build argument `APP_UID`).
 
 Rate limits use the client IP from nginx. The nginx `location` that proxies to the app
 must contain `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`, and nothing
 else (e.g. Cloudflare) may sit in front of nginx, otherwise `ProxyFix` in `app.py` needs
 adjusting.
 
-**Amounts are stored as whole euro cents** (`transactions.amount_cents`). A database from before
-this change is upgraded on the first request. The original is first copied next to it as
-`<name>.before-cents-<time>.db`; if anything doesn't add up, nothing is changed. To try it
-without changing anything: `python create_db.py --check`. To go back to an older version of
-the app, stop it and put that copy back in place of the database (entries added since then
-are lost). The copy holds personal data, including accounts deleted later, so remove it once
-you have checked that everything is fine.
+**The database** is PostgreSQL 14 on the same server, reachable only through its socket and
+without passwords: it lets each system user in as one role (`migrations/roles.sql`).
+`ledger_app` runs the app and sees one person's entries at a time, `ledger_owner` changes the
+tables while deploying, `ledger_backup` only reads. To change the tables, add the next numbered
+file to `migrations/`; never edit one that already ran. `python migrate.py --check` tries the
+new files and undoes them. The previous version of the app must still work on the changed tables,
+because a failed deploy goes back to it. Amounts are whole euro cents.
+
+`GET /healthz` answers `ok` while the app can reach its database.
 
 **Brevo API keys expire after 90 days without use.** If the app sends no emails for a
 long time, send yourself a password reset now and then, or the key has to be rotated.

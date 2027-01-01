@@ -1,12 +1,38 @@
-
+# Ledger with its own PostgreSQL, for a look at the real container: docker compose -f docker-compose.dev.yml up --build
 services:
+  postgres:
+    image: postgres:14
+    environment:
+      POSTGRES_DB: ledger
+      POSTGRES_HOST_AUTH_METHOD: trust  # only for development: reachable only by the containers below
+    volumes:
+      - database:/var/lib/postgresql/data
+      - ./migrations/roles.sql:/docker-entrypoint-initdb.d/roles.sql:ro
+    healthcheck:
+      test: pg_isready -h 127.0.0.1
+      interval: 2s
+      retries: 30
+
+  migrate:
+    build: .
+    command: python migrate.py
+    environment:
+      DATABASE_URL: host=postgres dbname=ledger user=ledger_owner
+    depends_on:
+      postgres:
+        condition: service_healthy
+
   ledger:
     build: .
     env_file:
       - .env
-    volumes:
-      - ./data:/data
+    environment:
+      DATABASE_URL: host=postgres dbname=ledger user=ledger_app
     ports:
       - "127.0.0.1:5001:5000"
-      
-    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+volumes:
+  database:

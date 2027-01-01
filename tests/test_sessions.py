@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 import bcrypt
 
@@ -13,15 +13,8 @@ class SessionTests(AppTestCase):
         self.create_verified_user(EMAIL)
         self.response = self.login(EMAIL)
 
-    def execute(self, sql, *args):
-        import sqlite3
-        con = sqlite3.connect(self.db_path)
-        con.execute(sql, args)
-        con.commit()
-        con.close()
-
     def shift(self, column, **ago):
-        self.execute(f"UPDATE sessions SET {column} = ?", (datetime.now() - timedelta(**ago)).isoformat())
+        self.query(f"UPDATE sessions SET {column} = %s", datetime.now(timezone.utc) - timedelta(**ago))
 
     def test_copied_cookie_stops_working_after_logout(self):
         thief = app.test_client()
@@ -53,8 +46,8 @@ class SessionTests(AppTestCase):
     def test_activity_extends_the_session(self):
         self.shift("last_seen", minutes=20)
         self.client.get("/")
-        last_seen = datetime.fromisoformat(self.query("SELECT last_seen FROM sessions")[0][0])
-        self.assertLess(datetime.now() - last_seen, timedelta(minutes=1))
+        last_seen = self.query("SELECT last_seen FROM sessions")[0][0]
+        self.assertLess(datetime.now(timezone.utc) - last_seen, timedelta(minutes=1))
 
     def test_expired_session_explains_itself_to_the_entry_form(self):
         self.shift("last_seen", minutes=31)
@@ -69,7 +62,7 @@ class SessionTests(AppTestCase):
         for _ in range(5):
             self.assertIn("incorrect", change("wrong").get_data(as_text=True))
         self.assertEqual(change(PASSWORD).status_code, 429)
-        self.execute("UPDATE rate_events SET timestamp = ?", (datetime.now() - timedelta(minutes=16)).isoformat())
+        self.query("UPDATE rate_events SET happened_at = %s", datetime.now(timezone.utc) - timedelta(minutes=16))
         self.assertIn("changed successfully", change(PASSWORD).get_data(as_text=True))
 
     def test_too_long_new_password_is_refused(self):
@@ -81,5 +74,5 @@ class SessionTests(AppTestCase):
 
     def test_existing_long_password_still_works(self):
         long = "a1" * 50
-        self.execute("UPDATE users SET password = ?", bcrypt.hashpw(long.encode()[:72], bcrypt.gensalt(4)))
+        self.query("UPDATE users SET password_hash = %s", bcrypt.hashpw(long.encode()[:72], bcrypt.gensalt(4)).decode())
         self.assertEqual(self.login(EMAIL, long, client=app.test_client()).status_code, 302)
