@@ -32,7 +32,10 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt -r requirements-dev.txt
       - name: Run tests
-        run: pytest -q
+        run: |
+          # The names of failed tests are also shown on the page of the run, without signing in
+          set -o pipefail
+          pytest -q | tee result.txt || { grep -E "^(FAILED|ERROR) " result.txt | sed 's/^/::error::/'; exit 1; }
 
   # Build the image here: the server is small and only downloads the result.
   image:
