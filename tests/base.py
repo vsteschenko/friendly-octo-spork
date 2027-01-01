@@ -1,14 +1,20 @@
 import re
+import time
 import unittest
 from unittest.mock import patch
 
 import psycopg
 
 import tests.conftest  # noqa: F401  (sets env vars before the app is imported)
+import emails
 from app import app
+from store import two_factor as second_step, users
 from tests import pg
+from utils import two_factor
 
 PASSWORD = "goodpassword1"
+PHONE = b"12345678901234567890"  # the secret in everyone's authenticator app
+_really_post = emails._post
 
 
 class AppTestCase(unittest.TestCase):
@@ -23,8 +29,14 @@ class AppTestCase(unittest.TestCase):
             patch(f"CRUD.user.send_{kind}_email",
                   side_effect=lambda email, token, kind=kind: self.sent.append((kind, email, token)))
             for kind in ("verification", "reset_password", "delete_account")
-        ] + [patch("CRUD.user.send_account_exists_email",
-                   side_effect=lambda email: self.sent.append(("account_exists", email, None)))]
+        ] + [
+            patch(f"CRUD.{module}.send_{kind}_email",
+                  side_effect=lambda email, value=None, kind=kind: self.sent.append((kind, email, value)))
+            for module, kind in (("user", "account_exists"), ("user", "password_changed"), ("two_factor", "two_factor_on"),
+                                 ("two_factor", "recovery_code_used"), ("two_factor", "many_wrong_codes"))
+        ] + [
+            # A developer's .env may hold a real key, so an email that isn't captured above must not get out
+            patch("emails._post", side_effect=AssertionError("A test tried to send a real email"))]
         for p in self._patches:
             p.start()
 
@@ -53,8 +65,19 @@ class AppTestCase(unittest.TestCase):
         self.verify(password)
 
     def login(self, email, password=PASSWORD, ip="10.0.0.1", client=None):
-        return (client or self.client).post(
-            "/login", data=dict(email=email, password=password), headers={"X-Forwarded-For": ip})
+        """Both steps. tests/test_login_steps.py goes through them one by one."""
+        self.set_up_phone(email)
+        client, headers = client or self.client, {"X-Forwarded-For": ip}
+        r = client.post("/login", data=dict(email=email, password=password), headers=headers)
+        if r.headers.get("Location") == "/login/code":
+            self.query("UPDATE two_factor SET last_step = 0")  # the same code again, without waiting 30 seconds
+            r = client.post("/login/code", data=dict(code=two_factor.code_for(PHONE, int(time.time() // 30))), headers=headers)
+        return r
+
+    def set_up_phone(self, email):
+        user = users.by_email(email.strip().lower().replace("\0", ""))
+        if user and user["is_verified"] and not second_step.is_on(user["id"]):
+            second_step.turn_on(user["id"], user["password_hash"], PHONE, 0)
 
     def add_old_entry(self, email, amount_cents, timestamp, category, type, place, comment):
         """An entry from before the form checked everything, so it has to go straight into the database."""

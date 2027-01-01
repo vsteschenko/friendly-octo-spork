@@ -88,11 +88,13 @@ def _use_code(con, code, purpose):
 
 
 def reset_password(code, password_hash):
-    """Also signs out everywhere. Returns False if the code no longer works."""
+    """Also signs out everywhere and asks for the code from the phone again on known devices.
+    Returns False if the code no longer works."""
     with transaction() as con:
         user_id = _use_code(con, code, "reset")
         if user_id:
             con.execute("UPDATE users SET password_hash = %s WHERE id = %s", (password_hash, user_id))
+            con.execute("DELETE FROM devices WHERE user_id = %s", (user_id,))
             sessions.end_all(con, user_id)
         return bool(user_id)
 

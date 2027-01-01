@@ -20,6 +20,10 @@ NOW = "2026-03-31 12:00:00"  # the last day of a month, and the next one is shor
 # Random on every page load. Everything else is compared as it is.
 SECRETS = [
     (re.compile(r'(name="(?:csrf_)?token" value=")[^"]+'), r"\1TOKEN"),
+    (re.compile(r'<svg [^>]*class="segno".*?</svg>', re.S), "QR PICTURE"),
+    (re.compile(r'(<code class="key">)[A-Z2-7 ]+'), r"\1KEY"),
+    (re.compile(r'(otpauth://[^"]*secret=)[A-Z2-7]+'), r"\1KEY"),
+    (re.compile(r"(?:[A-HJ-NP-Z2-9]{6}-){3}[A-HJ-NP-Z2-9]{6}"), "RECOVERY-CODE"),
 ]
 
 

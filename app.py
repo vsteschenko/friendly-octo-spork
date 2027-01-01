@@ -81,5 +81,5 @@ def template_globals():
 
 # health.py first: its checks run before anything reads the request
 import health
-from CRUD import user, transactions
+from CRUD import user, two_factor as second_step, transactions
 import security

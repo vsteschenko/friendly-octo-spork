@@ -83,6 +83,36 @@ def send_delete_account_email(email, token):
           "Delete account")
 
 
+NOT_YOU = ('<p>If this wasn\'t you, someone knows your password. Open Ledger, set a new one with "Forgot password?" '
+           'and reply to this email.</p>')
+
+
+def send_two_factor_on_email(email):
+    _send(email, "Ledger now asks for a code from your phone", "Ledger",
+          f'<p>Hi!</p><p>An authenticator app was just connected to your Ledger account.</p>{NOT_YOU}',
+          "Two-factor login")
+
+
+def send_recovery_code_used_email(email, left):
+    _send(email, "A recovery code was used", "Ledger",
+          f'<p>Hi!</p><p>Someone just logged in to your Ledger account with a recovery code. Codes left: {left}.</p>{NOT_YOU}',
+          "Recovery code")
+
+
+def send_many_wrong_codes_email(email):
+    _send(email, "Wrong codes for your Ledger account", "Ledger",
+          '<p>Hi!</p><p>Someone typed the right password for your Ledger account and then a wrong code 5 times. '
+          f'They did not get in.</p>{NOT_YOU}',
+          "Wrong codes")
+
+
+def send_password_changed_email(email):
+    _send(email, "Your Ledger password was changed", "Ledger",
+          '<p>Hi!</p><p>The password of your Ledger account was just changed.</p>'
+          '<p>If this wasn\'t you, open Ledger, set a new one with "Forgot password?" and reply to this email.</p>',
+          "Password changed")
+
+
 def send_account_exists_email(email):
     base = current_app.config['BASE_URL']
     _send(email, "You already have a Ledger account", "Ledger",

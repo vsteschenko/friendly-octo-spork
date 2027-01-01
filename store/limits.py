@@ -58,3 +58,10 @@ def hit(action, key, limit, window_seconds):
         # Housekeeping: nothing uses events older than 2 days.
         con.execute("DELETE FROM rate_events WHERE happened_at < %s", (now - timedelta(days=2),))
     return False
+
+
+def undo(action, key):
+    """Take back the last event: it turned out not to be one that counts."""
+    with transaction() as con:
+        con.execute("""DELETE FROM rate_events WHERE ctid = (SELECT ctid FROM rate_events WHERE action = %s AND key = %s
+                       ORDER BY happened_at DESC LIMIT 1)""", (action, key))

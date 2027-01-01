@@ -2,7 +2,7 @@
 from tests.base import AppTestCase, app
 
 PUBLIC = {"static", "healthz", "ledger", "login", "logout", "signup", "verify", "forgot_password", "reset_password",
-          "confirm_deletion"}
+          "confirm_deletion", "two_factor_setup", "login_code"}
 
 
 class AddressTests(AppTestCase):

@@ -83,7 +83,7 @@ class SessionTests(AppTestCase):
         with ThreadPoolExecutor(1) as thread:
             with psycopg.connect(pg.admin_url(pg.DATABASE)) as con:
                 con.execute("UPDATE users SET password_hash = 'new'")
-                login = thread.submit(sessions.start, user["id"], user["password_hash"])
+                login = thread.submit(sessions.start, user["id"], user["password_hash"], None)
                 time.sleep(0.3)
                 self.assertFalse(login.done())
             self.assertIsNone(login.result())

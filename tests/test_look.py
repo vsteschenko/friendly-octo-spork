@@ -1,8 +1,10 @@
+import base64
 import hashlib
 import os
 import re
 import subprocess
 import tempfile
+import time
 from pathlib import Path
 from unittest.mock import patch
 
@@ -12,6 +14,7 @@ from flask import Response
 import emails
 from tests.base import PASSWORD, app
 from tests.look import COMPARED, EMAIL, RENDERED, SAVED, LookTestCase
+from utils import two_factor
 
 WRONG = "wrongpassword1"
 
@@ -91,6 +94,24 @@ class AccountPagesTests(LookTestCase):
             self.login(EMAIL, WRONG)
         self.check("login-too-many", self.login(EMAIL))
 
+    def test_second_step(self):
+        self.create_verified_user(EMAIL)
+        self.post("/login", email=EMAIL, password=PASSWORD)
+        page = self.client.get("/login/setup")
+        self.check("second-step-setup", page)
+        self.check("second-step-setup-wrong", self.post("/login/setup", code="1"))
+        key = re.search(r'class="key">([^<]+)', page.get_data(as_text=True)).group(1).replace(" ", "")
+        code = two_factor.code_for(base64.b32decode(key), int(time.time() // 30))
+        self.check("second-step-recovery-codes", self.post("/login/setup", code=code))
+        self.post("/logout")
+        self.post("/login", email=EMAIL, password=PASSWORD)
+        self.check("second-step-code", self.client.get("/login/code"))
+        self.check("second-step-code-wrong", self.post("/login/code", code=code))
+        self.check("second-step-recovery-wrong", self.post("/login/code", recovery_code="ABC"))
+        for _ in range(3):
+            self.post("/login/code", code=code)
+        self.check("second-step-too-many", self.post("/login/code", code=code), 429)
+
     def test_login_page_out_of_date(self):
         app.config["WTF_CSRF_ENABLED"] = True
         self.addCleanup(app.config.update, WTF_CSRF_ENABLED=False)
@@ -166,6 +187,10 @@ class AccountPagesTests(LookTestCase):
             emails.send_reset_password_email(EMAIL, "secret-code")
             emails.send_delete_account_email(EMAIL, "secret-code")
             emails.send_account_exists_email(EMAIL)
+            emails.send_two_factor_on_email(EMAIL)
+            emails.send_recovery_code_used_email(EMAIL, 9)
+            emails.send_many_wrong_codes_email(EMAIL)
+            emails.send_password_changed_email(EMAIL)
         self.check_text("emails", "\n".join(
             f"To: {m['to'][0]['email']}\nFrom: {m['sender']['name']} <{m['sender']['email']}>\nSubject: {m['subject']}\n{m['htmlContent']}\n"
             for m in sent))

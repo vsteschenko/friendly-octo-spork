@@ -1,0 +1,11 @@
+{% extends "auth.html" %}
+{% block title %}Recovery codes · Ledger{% endblock %}
+{% block card %}
+<h1>Save your recovery codes</h1>
+<p>If you lose your phone, one of these codes lets you in. Each works once. Keep them somewhere safe, but not only on the phone. Ledger won't show them again.</p>
+<ol class="codes">
+{% for code in codes %}<li>{{ code }}</li>
+{% endfor %}</ol>
+<p><a href="data:text/plain;charset=utf-8,{{ ('Ledger recovery codes. Each works once.\n\n' ~ codes|join('\n') ~ '\n')|urlencode }}" download="ledger-recovery-codes.txt">Download as a file</a></p>
+<a class="btn" href="{{ url_for('index') }}">I saved them</a>
+{% endblock %}

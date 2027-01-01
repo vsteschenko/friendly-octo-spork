@@ -11,14 +11,22 @@ def is_on(user_id):
         return con.execute("SELECT 1 FROM two_factor WHERE user_id = %s", (user_id,)).fetchone() is not None
 
 
-def turn_on(user_id, secret, step):
-    """Also replaces an earlier authenticator. Returns the new recovery codes; only their hashes are stored.
-    `step` belongs to the code that was typed to prove that the app works, so that code can't be used again."""
+def turn_on(user_id, password_hash, secret, step, replace=False):
+    """Returns the new recovery codes; only their hashes are stored. Signs out everywhere.
+    `step` belongs to the code that was typed to prove that the app works, so that code can't be used again.
+    Returns None if the password is not the one that was checked any more, or if there already is an authenticator
+    and this is not meant to replace it: someone else who knows the password may have been faster."""
     with transaction() as con:
-        con.execute("""
-            INSERT INTO two_factor(user_id, secret, last_step) VALUES (%s, %s, %s)
-            ON CONFLICT (user_id) DO UPDATE SET secret = excluded.secret, last_step = excluded.last_step, created_at = now()
-            """, (user_id, two_factor.encrypt(secret, user_id), step))
+        if not con.execute("SELECT 1 FROM users WHERE id = %s AND password_hash = %s FOR SHARE", (user_id, password_hash)).fetchone():
+            return None
+        if con.execute("""
+                INSERT INTO two_factor(user_id, secret, last_step) VALUES (%s, %s, %s)
+                ON CONFLICT (user_id) DO UPDATE SET secret = excluded.secret, last_step = excluded.last_step, created_at = now()
+                WHERE %s
+                """, (user_id, two_factor.encrypt(secret, user_id), step, replace)).rowcount != 1:
+            return None
+        con.execute("DELETE FROM pending_logins WHERE user_id = %s", (user_id,))
+        sessions.end_all(con, user_id)
         return _new_recovery_codes(con, user_id)
 
 

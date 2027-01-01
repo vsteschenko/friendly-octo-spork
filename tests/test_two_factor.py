@@ -101,9 +101,9 @@ class StoreTests(AppTestCase):
         clock.start()
         self.addCleanup(clock.stop)
 
-    def turn_on(self, user_id=None, secret=SECRET):
+    def turn_on(self, user_id=None, secret=SECRET, **options):
         """Turned on a minute ago, so the code of this moment was not used yet."""
-        return store.turn_on(user_id or self.anna, secret, self.now // 30 - 2)
+        return store.turn_on(user_id or self.anna, "x", secret, self.now // 30 - 2, **options)
 
     def test_on_and_off(self):
         self.assertFalse(store.is_on(self.anna))
@@ -136,7 +136,7 @@ class StoreTests(AppTestCase):
         self.assertTrue(store.use_code(self.anna, code_at(SECRET, NOW + 30)))
 
     def test_the_code_that_turned_it_on_is_used_up(self):
-        store.turn_on(self.anna, SECRET, NOW // 30)
+        store.turn_on(self.anna, "x", SECRET, NOW // 30)
         self.assertFalse(store.use_code(self.anna, code_at(SECRET, NOW)))
 
     def at_the_same_moment(self, action, times=4):
@@ -189,8 +189,11 @@ class StoreTests(AppTestCase):
     def test_a_new_authenticator_replaces_the_old_one(self):
         old_codes = self.turn_on()
         new = b"another secret 20 by"
-        codes = self.turn_on(secret=new)
-        self.assertFalse(store.use_code(self.anna, code_at(SECRET, NOW)))
+        self.assertIsNone(self.turn_on(secret=new))  # only if that is what the person asked for
+        self.assertIsNone(store.turn_on(self.anna, "wrong hash", new, 1, replace=True))
+        self.assertTrue(store.use_code(self.anna, code_at(SECRET, NOW)))
+        codes = self.turn_on(secret=new, replace=True)
+        self.assertFalse(store.use_code(self.anna, code_at(SECRET, NOW + 30)))
         self.assertTrue(store.use_code(self.anna, code_at(new, NOW)))
         self.assertIsNone(store.use_recovery_code(self.anna, old_codes[0]))
         self.assertEqual(store.use_recovery_code(self.anna, codes[0]), 9)
