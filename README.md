@@ -64,17 +64,17 @@ Pushing to `main` runs the tests and, if they pass, deploys over SSH
 | Secret | Value |
 |---|---|
 | `VPS_HOST` | server IP or hostname |
-| `VPS_USER` | SSH user that deploys |
-| `VPS_SSH_KEY` | private key used only for deploys |
+| `DEPLOY_SSH_KEY` | private key that can only start the deploy script |
 | `VPS_KNOWN_HOSTS` | output of `ssh-keyscan -H <server>` (check the fingerprint matches the server) |
 
-**On the server**, the env file `~/ledger/env/ledger.env` holds `DATABASE=/data/<name>.db`,
-`SECRET_KEY`, `BCRYPT_ROUNDS` and `BREVO_API_KEY`, readable only by the owner (`chmod 600`).
-Add `LOG_FILE=/data/app.log` to keep logs across redeploys.
+**On the server**, the deploy script and the production compose file are kept outside this
+repository, so a change here can't widen what the container may do. The script builds `main`,
+backs up the database, tries any database upgrade on a copy, starts the new version and goes
+back to the previous one if it doesn't answer.
 
-The container runs as an unprivileged user with UID 1000, so the data folder must be
-owned by that UID: `sudo chown -R 1000:1000 ~/ledger/data`. The deploy stops (and the
-running site stays up) if it isn't.
+The env file holds `DATABASE=/data/<name>.db`, `SECRET_KEY`, `BCRYPT_ROUNDS` and
+`BREVO_API_KEY`. The container has a read-only file system: it can write only to `/data`
+and `/tmp`, and its user (build argument `APP_UID`) must own the data folder.
 
 Rate limits use the client IP from nginx. The nginx `location` that proxies to the app
 must contain `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`, and nothing
