@@ -1,0 +1,10 @@
+/ type=hack: 400 Invalid transaction type
+/ expense-category=made_up: 400 Select category
+/ amount=abc: 400 Invalid amount
+/ amount=0: 400 Amount must be more than 0 and at most 1 000 000 000
+/ amount=1000000000.01: 400 Amount must be more than 0 and at most 1 000 000 000
+/ place=xxxxxxxxxxxxxxxxxxxx: 400 Name of the place is too long
+/ comment=xxxxxxxxxxxxxxxxxxxx: 400 Comment is too long
+/ tx_time=25:99: 400 Invalid date or time
+/update_tx month=13: 400 Invalid request
+/update_tx someone else's entry: 404 Transaction not found or access denied

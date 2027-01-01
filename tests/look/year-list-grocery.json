@@ -1,0 +1,62 @@
+[
+  {
+    "amount": -5.05,
+    "category": "grocery",
+    "place": "Corner shop",
+    "timestamp": "2026-03-05 18:00:00"
+  },
+  {
+    "amount": -9.05,
+    "category": "grocery",
+    "place": "Corner shop",
+    "timestamp": "2026-03-09 18:00:00"
+  },
+  {
+    "amount": -13.0,
+    "category": "grocery",
+    "place": "100% Fresh",
+    "timestamp": "2026-03-13 11:00:00"
+  },
+  {
+    "amount": -13.05,
+    "category": "grocery",
+    "place": "Corner shop",
+    "timestamp": "2026-03-13 18:00:00"
+  },
+  {
+    "amount": -14.0,
+    "category": "grocery",
+    "place": "10th Street",
+    "timestamp": "2026-03-14 11:00:00"
+  },
+  {
+    "amount": -17.05,
+    "category": "grocery",
+    "place": "Corner shop",
+    "timestamp": "2026-03-17 18:00:00"
+  },
+  {
+    "amount": -10.0,
+    "category": "grocery",
+    "place": "",
+    "timestamp": "2026-03-20 12:00:00"
+  },
+  {
+    "amount": -21.05,
+    "category": "grocery",
+    "place": "Corner shop",
+    "timestamp": "2026-03-21 18:00:00"
+  },
+  {
+    "amount": -3.1,
+    "category": "grocery",
+    "place": "Bakery",
+    "timestamp": "2026-03-31 08:15:00"
+  },
+  {
+    "amount": -4.2,
+    "category": "grocery",
+    "place": "Market",
+    "timestamp": "2026-03-31 08:15:00"
+  }
+]

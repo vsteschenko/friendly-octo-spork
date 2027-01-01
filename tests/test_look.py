@@ -1,7 +1,9 @@
 import hashlib
 import os
+import re
 import subprocess
 import tempfile
+import unittest
 from pathlib import Path
 from unittest.mock import patch
 
@@ -9,9 +11,8 @@ from flask import Response
 
 import emails
 from tests.base import PASSWORD, app
-from tests.look import LookTestCase
+from tests.look import EMAIL, SAVED, LookTestCase
 
-EMAIL = "me@vsteschenko.me"
 WRONG = "wrongpassword1"
 
 
@@ -169,3 +170,92 @@ class StaticFilesTests(LookTestCase):
         files = subprocess.run(["git", "ls-files", "static"], cwd=root, check=True, capture_output=True, text=True)
         self.check_text("static", "".join(
             f"{hashlib.sha256((root / name).read_bytes()).hexdigest()}  {name}\n" for name in files.stdout.split()))
+
+
+class EntryPagesTests(LookTestCase):
+    def setUp(self):
+        super().setUp()
+        self.fill()
+
+    def get(self, url, **args):
+        return self.client.get(url, query_string=args)
+
+    def test_month(self):
+        self.check("month-full", self.get("/", year=2026, month=3))
+        self.check("month-full", self.get("/"))  # today is in March
+        self.check("month-full", self.get("/report"))
+        self.check("month-overspent", self.get("/", month=2))  # today is the 31st, February has no such day
+        self.check("month-something-left", self.get("/", year=2026, month=1))
+        self.check("month-empty", self.get("/", year=2026, month=5))
+
+    def test_day(self):
+        self.check("day-full", self.get("/", year=2026, month=3, day=31))
+        self.check("day-full", self.get("/", day=31))
+        self.check("day-one-entry", self.get("/", year=2026, month=1, day=15))
+        self.check("day-empty", self.get("/", year=2026, month=5, day=10))
+        self.check("day-leap-year", self.get("/", year=2028, month=2, day=29))
+
+    def test_year(self):
+        self.check("year-full", self.get("/annual_report", year=2026))
+        self.check("year-full", self.get("/annual_report"))
+        self.check("year-empty", self.get("/annual_report", year=2024))
+
+    def test_lists_on_the_year_page(self):
+        url = "/transactions_by_categories_year"
+        self.check("year-list-grocery", self.get(url, type="expense", category="grocery", year=2026))
+        self.check("year-list-salary", self.get(url, type="income", category="salary", year=2026))
+        self.check("year-list-old-category", self.get(url, type="expense", category="old_stuff", year=2026))
+
+    def test_search(self):
+        self.check("search", self.get("/search"))
+        self.check("search-too-short", self.get("/search", q="c"))
+        self.check("search-too-long", self.get("/search", q="c" * 81))
+        self.check("search-nothing-found", self.get("/search", q="<b>nowhere"))
+        self.check("search-one-result", self.get("/search", q="landlord"))
+        self.check("search-any-letter-case", self.get("/search", q="Caf"))
+        # % and _ stand for any letters today. Saved so that a change is a decision, not an accident.
+        self.check("search-percent-sign", self.get("/search", q="10%"))
+        self.check("search-underscore", self.get("/search", q="M_rket"))
+
+    def test_search_shows_at_most_100(self):
+        for _ in range(101):
+            self.add("2026-07-01 10:00", "expense", "other", "1", "Bulk")
+        page = self.get("/search", q="bulk").get_data(as_text=True)
+        self.assertIn("100 results for", page)
+        self.assertEqual(page.count('class="entry"'), 100)
+
+    def test_messages_in_the_entry_form(self):
+        good = {"type": "expense", "expense-category": "grocery", "amount": "5", "tx_time": "10:00",
+                "tx_id": "1", "year": 2026, "month": 3, "day": 4}
+        answers = []
+        for url, change in [("/", {"type": "hack"}), ("/", {"expense-category": "made_up"}), ("/", {"amount": "abc"}),
+                            ("/", {"amount": "0"}), ("/", {"amount": "1000000000.01"}), ("/", {"place": "x" * 101}),
+                            ("/", {"comment": "x" * 251}), ("/", {"tx_time": "25:99"}),
+                            ("/update_tx", {"month": 13}), ("/update_tx", {})]:
+            response = self.client.post(url, data={**good, **change})
+            shown = ", ".join(f"{key}={str(value)[:20]}" for key, value in change.items()) or "someone else's entry"
+            answers.append(f"{url} {shown}: {response.status_code} {response.json['error']}\n")
+        self.check_text("entry-form-messages", "".join(answers))
+
+    def test_other_people_never_appear(self):
+        self.assertIn("0 results", self.get("/search", q="Not mine").get_data(as_text=True))
+        for path in SAVED.iterdir():
+            self.assertNotIn("Not mine", path.read_text(), path.name)
+
+    def test_signed_out_people_go_to_login(self):
+        self.client.get("/logout")
+        for url in ("/", "/?day=1", "/report", "/annual_report", "/search", "/change_password", "/delete_account"):
+            with self.subTest(url=url):
+                self.assertEqual(self.client.get(url).headers.get("Location"), "/login")
+
+
+class NothingForgottenTests(unittest.TestCase):
+    def test_every_saved_file_is_compared(self):
+        source = Path(__file__).read_text()
+        self.assertEqual([path.name for path in SAVED.iterdir() if f'"{path.stem}"' not in source], [])
+
+    def test_every_template_is_saved(self):
+        templates = {path.name: path.read_text() for path in Path(app.root_path, "templates").iterdir()}
+        saved = {path.read_text().split("\n", 1)[0].split()[2] for path in SAVED.glob("*.html")}
+        parts = set(re.findall(r'"([^"]+\.html)"', "".join(templates.values())))  # extended, included or imported
+        self.assertEqual(set(templates) - saved - parts, set())

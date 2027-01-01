@@ -3,6 +3,7 @@ import re
 import sqlite3
 import tempfile
 import unittest
+from contextlib import closing
 from unittest.mock import patch
 
 import tests.conftest  # noqa: F401  (sets env vars before the app is imported)
@@ -58,6 +59,13 @@ class AppTestCase(unittest.TestCase):
     def login(self, email, password=PASSWORD, ip="10.0.0.1", client=None):
         return (client or self.client).post(
             "/login", data=dict(email=email, password=password), headers={"X-Forwarded-For": ip})
+
+    def add_old_entry(self, email, amount_cents, timestamp, category, type, place, comment):
+        """An entry from before the form checked everything, so it has to go straight into the database."""
+        with closing(sqlite3.connect(self.db_path)) as con, con:
+            con.execute("""INSERT INTO transactions(user_id, amount_cents, timestamp, category, type, place, comment)
+                           SELECT id, ?, ?, ?, ?, ?, ? FROM users WHERE email = ?""",
+                        (amount_cents, timestamp, category, type, place, comment, email))
 
     def last_token(self, kind):
         return [t for k, _, t in self.sent if k == kind][-1]

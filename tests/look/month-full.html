@@ -1,0 +1,869 @@
+<!-- 200 month.html -->
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#e9e4ff">
+  <title>March 2026 · Ledger</title>
+  <link rel="preload" href="/static/fonts/sora-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/static/app.css">
+  <link rel="apple-touch-icon" href="/static/apple-touch-icon.png" sizes="180x180">
+  <link rel="icon" href="/static/icon-32.png" type="image/png">
+  <link rel="icon" href="/static/icon.svg" sizes="any" type="image/svg+xml">
+  
+</head>
+<body class="">
+
+<header class="top">
+  <a class="logo" href="/">Ledger</a>
+  
+  <nav aria-label="Period">
+    <a id="today" href="/?year=2026&amp;month=3&amp;day=31" >Day</a>
+    <a href="/?year=2026&amp;month=3" aria-current="page">Month</a>
+    <a href="/annual_report?year=2026" >Year</a>
+  </nav>
+  <a class="icon" href="/search" aria-label="Search"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14a7 7 0 0 0 0-14M16 16l5 5"/></svg></a>
+  <details class="menu">
+    <summary class="icon" aria-label="Account"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4a4 4 0 1 0 0 8a4 4 0 0 0 0-8M4 21c0-4 4-6 8-6s8 2 8 6"/></svg></summary>
+    <div><p>me@vsteschenko.me</p>
+      <a href="/change_password">Change password</a>
+      <a href="/logout">Sign out</a>
+      <a href="/delete_account">Delete account</a></div>
+  </details>
+</header>
+<main>
+<div class="period">
+  <a class="icon" href="/?year=2026&amp;month=2" aria-label="Previous month"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
+  <span>March 2026</span>
+  <a class="icon" href="/?year=2026&amp;month=4" aria-label="Next month"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a>
+</div>
+
+<section class="totals">
+  <div><p>Spent in March</p><h1>1 239.78 €</h1></div>
+  <dl><div><dt>Income</dt><dd>1 043.22 €</dd></div>
+    <div><dt>Overspent</dt><dd>196.56 €</dd></div></dl>
+</section>
+
+
+
+<fieldset class="sort" id="sort"><legend class="sr">Sort entries by</legend>
+  <span aria-hidden="true">Sort entries by</span>
+  <div class="switch"><label><input type="radio" name="sort" value="date" autocomplete="off" checked><span>Date</span></label>
+    <label><input type="radio" name="sort" value="amount" autocomplete="off"><span>Amount</span></label></div>
+</fieldset>
+
+<div class="cards" id="cards">
+  
+  <section class="card c-rent">
+    <h2><button type="button" data-open aria-expanded="false"><span>Rent</span><span class="sum">860.00 €</span></button></h2>
+    <div class="inside"><ul data-sort>
+<li>
+  <button type="button" class="entry" data-entry data-id="38" data-type="expense" data-category="rent"
+          data-amount="10.00" data-place="" data-comment=""
+          data-date="2026-03-20" data-time="12:00">
+    
+    <span class="what"><b>Rent</b></span>
+    <small>20 Mar</small>
+    <b class="sum">10.00 €</b>
+  </button>
+</li>
+
+<li>
+  <button type="button" class="entry" data-entry data-id="9" data-type="expense" data-category="rent"
+          data-amount="850.00" data-place="Landlord" data-comment="First minute"
+          data-date="2026-03-01" data-time="00:00">
+    
+    <span class="what"><b>Landlord</b><small>First minute</small></span>
+    <small>1 Mar</small>
+    <b class="sum">850.00 €</b>
+  </button>
+</li>
+</ul>
+    </div>
+  </section>
+  
+  <section class="card c-grocery">
+    <h2><button type="button" data-open aria-expanded="false"><span>Grocery</span><span class="sum">109.55 €</span></button></h2>
+    <div class="inside"><ul data-sort>
+<li>
+  <button type="button" class="entry" data-entry data-id="12" data-type="expense" data-category="grocery"
+          data-amount="4.20" data-place="Market" data-comment="Entered second"
+          data-date="2026-03-31" data-time="08:15">
+    
+    <span class="what"><b>Market</b><small>Entered second</small></span>
+    <small>31 Mar</small>
+    <b class="sum">4.20 €</b>
+  </button>
+</li>
+
+<li>
+  <button type="button" class="entry" data-entry data-id="11" data-type="expense" data-category="grocery"
+          data-amount="3.10" data-place="Bakery" data-comment="Entered first"
+          data-date="2026-03-31" data-time="08:15">
+    
+    <span class="what"><b>Bakery</b><small>Entered first</small></span>
+    <small>31 Mar</small>
+    <b class="sum">3.10 €</b>
+  </button>
+</li>
+
+<li>
+  <button type="button" class="entry" data-entry data-id="21" data-type="expense" data-category="grocery"
+          data-amount="21.05" data-place="Corner shop" data-comment=""
+          data-date="2026-03-21" data-time="18:00">
+    
+    <span class="what"><b>Corner shop</b></span>
+    <small>21 Mar</small>
+    <b class="sum">21.05 €</b>
+  </button>
+</li>
+
+<li>
+  <button type="button" class="entry" data-entry data-id="32" data-type="expense" data-category="grocery"
+          data-amount="10.00" data-place="" data-comment=""
+          data-date="2026-03-20" data-time="12:00">
+    
+    <span class="what"><b>Grocery</b></span>
+    <small>20 Mar</small>
+    <b class="sum">10.00 €</b>
+  </button>
+</li>
+
+<li>
+  <button type="button" class="entry" data-entry data-id="20" data-type="expense" data-category="grocery"
+          data-amount="17.05" data-place="Corner shop" data-comment=""
+          data-date="2026-03-17" data-time="18:00">
+    
+    <span class="what"><b>Corner shop</b></span>
+    <small>17 Mar</small>
+    <b class="sum">17.05 €</b>
+  </button>
+</li>
+
+<li>
+  <button type="button" class="entry" data-entry data-id="25" data-type="expense" data-category="grocery"
+          data-amount="14.00" data-place="10th Street" data-comment=""
+          data-date="2026-03-14" data-time="11:00">
+    
+    <span class="what"><b>10th Street</b></span>
+    <small>14 Mar</small>
+    <b class="sum">14.00 €</b>
+  </button>
+</li>
+
+<li>
+  <button type="button" class="entry" data-entry data-id="19" data-type="expense" data-category="grocery"
+          data-amount="13.05" data-place="Corner shop" data-comment=""
+          data-date="2026-03-13" data-time="18:00">
+    
+    <span class="what"><b>Corner shop</b></span>
+    <small>13 Mar</small>
+    <b class="sum">13.05 €</b>
+  </button>
+</li>
+
+<li>
+  <button type="button" class="entry" data-entry data-id="24" data-type="expense" data-category="grocery"
+          data-amount="13.00" data-place="100% Fresh" data-comment=""
+          data-date="2026-03-13" data-time="11:00">
+    
+    <span class="what"><b>100% Fresh</b></span>
+    <small>13 Mar</small>
+    <b class="sum">13.00 €</b>
+  </button>
+</li>
+
+<li>
+  <button type="button" class="entry" data-entry data-id="18" data-type="expense" data-category="grocery"
+          data-amount="9.05" data-place="Corner shop" data-comment=""
+          data-date="2026-03-09" data-time="18:00">
+    
+    <span class="what"><b>Corner shop</b></span>
+    <small>9 Mar</small>
+    <b class="sum">9.05 €</b>
+  </button>
+</li>
+
+<li>
+  <button type="button" class="entry" data-entry data-id="17" data-type="expense" data-category="grocery"
+          data-amount="5.05" data-place="Corner shop" data-comment=""
+          data-date="2026-03-05" data-time="18:00">
+    
+    <span class="what"><b>Corner shop</b></span>
+    <small>5 Mar</small>
+    <b class="sum">5.05 €</b>
+  </button>
+</li>
+</ul>
+    <button type="button" class="more" data-more>Show all 10</button></div>
+  </section>
+  
+  <section class="card c-dining">
+    <h2><button type="button" data-open aria-expanded="false"><span>Dining Out</span><span class="sum">45.50 €</span></button></h2>
+    <div class="inside"><ul data-sort>
+<li>
+  <button type="button" class="entry" data-entry data-id="16" data-type="expense" data-category="dining"
+          data-amount="5.00" data-place="" data-comment="No place"
+          data-date="2026-03-31" data-time="16:00">
+    
+    <span class="what"><b>Dining Out</b><small>No place</small></span>
+    <small>31 Mar</small>
+    <b class="sum">5.00 €</b>
+  </button>
+</li>
+
+<li>
+  <button type="button" class="entry" data-entry data-id="15" data-type="expense" data-category="dining"
+          data-amount="7.50" data-place="Café Łódź 🍕" data-comment="{{ 7 * 7 }} crème brûlée"
+          data-date="2026-03-31" data-time="15:00">
+    
+    <span class="what"><b>Café Łódź 🍕</b><small>{{ 7 * 7 }} crème brûlée</small></span>
+    <small>31 Mar</small>
+    <b class="sum">7.50 €</b>
+  </button>
+</li>
+
+<li>
+  <button type="button" class="entry" data-entry data-id="29" data-type="expense" data-category="dining"
+          data-amount="10.00" data-place="" data-comment=""
+          data-date="2026-03-20" data-time="12:00">
+    
+    <span class="what"><b>Dining Out</b></span>
+    <small>20 Mar</small>
+    <b class="sum">10.00 €</b>
+  </button>
+</li>
+
+<li>
+  <button type="button" class="entry" data-entry data-id="23" data-type="expense" data-category="dining"
+          data-amount="12.00" data-place="cafeteria" data-comment="Lunch"
+          data-date="2026-03-12" data-time="11:00">
+    
+    <span class="what"><b>cafeteria</b><small>Lunch</small></span>
+    <small>12 Mar</small>
+    <b class="sum">12.00 €</b>
+  </button>
+</li>
+
+<li>
+  <button type="button" class="entry" data-entry data-id="22" data-type="expense" data-category="dining"
+          data-amount="11.00" data-place="CAFE ROMA" data-comment=""
+          data-date="2026-03-11" data-time="11:00">
+    
+    <span class="what"><b>CAFE ROMA</b></span>
+    <small>11 Mar</small>
+    <b class="sum">11.00 €</b>
+  </button>
+</li>
+</ul>
+    </div>
+  </section>
+  
+  <section class="card c-shopping">
+    <h2><button type="button" data-open aria-expanded="false"><span>Shopping</span><span class="sum">29.99 €</span></button></h2>
+    <div class="inside"><ul data-sort>
+<li>
+  <button type="button" class="entry" data-entry data-id="14" data-type="expense" data-category="shopping"
+          data-amount="19.99" data-place="&lt;b&gt;&#34;Tom&#34; &amp; &#39;Co&#39;&lt;/b&gt;" data-comment="&lt;b&gt;&#34;Tom&#34; &amp; &#39;Co&#39;&lt;/b&gt;"
+          data-date="2026-03-31" data-time="14:00">
+    
+    <span class="what"><b>&lt;b&gt;&#34;Tom&#34; &amp; &#39;Co&#39;&lt;/b&gt;</b><small>&lt;b&gt;&#34;Tom&#34; &amp; &#39;Co&#39;&lt;/b&gt;</small></span>
+    <small>31 Mar</small>
+    <b class="sum">19.99 €</b>
+  </button>
+</li>
+
+<li>
+  <button type="button" class="entry" data-entry data-id="40" data-type="expense" data-category="shopping"
+          data-amount="10.00" data-place="" data-comment=""
+          data-date="2026-03-20" data-time="12:00">
+    
+    <span class="what"><b>Shopping</b></span>
+    <small>20 Mar</small>
+    <b class="sum">10.00 €</b>
+  </button>
+</li>
+</ul>
+    </div>
+  </section>
+  
+  <section class="card c-transport">
+    <h2><button type="button" data-open aria-expanded="false"><span>Transportation</span><span class="sum">12.40 €</span></button></h2>
+    <div class="inside"><ul data-sort>
+<li>
+  <button type="button" class="entry" data-entry data-id="10" data-type="expense" data-category="transport"
+          data-amount="2.40" data-place="Night bus" data-comment="Last minute"
+          data-date="2026-03-31" data-time="23:59">
+    
+    <span class="what"><b>Night bus</b><small>Last minute</small></span>
+    <small>31 Mar</small>
+    <b class="sum">2.40 €</b>
+  </button>
+</li>
+
+<li>
+  <button type="button" class="entry" data-entry data-id="42" data-type="expense" data-category="transport"
+          data-amount="10.00" data-place="" data-comment=""
+          data-date="2026-03-20" data-time="12:00">
+    
+    <span class="what"><b>Transportation</b></span>
+    <small>20 Mar</small>
+    <b class="sum">10.00 €</b>
+  </button>
+</li>
+</ul>
+    </div>
+  </section>
+  
+  <section class="card c-other">
+    <h2><button type="button" data-open aria-expanded="false"><span>Old stuff</span><span class="sum">12.34 €</span></button></h2>
+    <div class="inside"><ul data-sort>
+<li>
+  <button type="button" class="entry" data-entry data-id="58" data-type="expense" data-category="old_stuff"
+          data-amount="12.34" data-place="" data-comment=""
+          data-date="2026-03-10" data-time="10:00">
+    
+    <span class="what"><b>Old stuff</b></span>
+    <small>10 Mar</small>
+    <b class="sum">12.34 €</b>
+  </button>
+</li>
+</ul>
+    </div>
+  </section>
+  
+  <section class="card c-other">
+    <h2><button type="button" data-open aria-expanded="false"><span>Other</span><span class="sum">10.00 €</span></button></h2>
+    <div class="inside"><ul data-sort>
+<li>
+  <button type="button" class="entry" data-entry data-id="47" data-type="expense" data-category="other"
+          data-amount="10.00" data-place="" data-comment=""
+          data-date="2026-03-20" data-time="12:00">
+    
+    <span class="what"><b>Other</b></span>
+    <small>20 Mar</small>
+    <b class="sum">10.00 €</b>
+  </button>
+</li>
+</ul>
+    </div>
+  </section>
+  
+  <section class="card c-work">
+    <h2><button type="button" data-open aria-expanded="false"><span>Work</span><span class="sum">10.00 €</span></button></h2>
+    <div class="inside"><ul data-sort>
+<li>
+  <button type="button" class="entry" data-entry data-id="46" data-type="expense" data-category="work"
+          data-amount="10.00" data-place="" data-comment=""
+          data-date="2026-03-20" data-time="12:00">
+    
+    <span class="what"><b>Work</b></span>
+    <small>20 Mar</small>
+    <b class="sum">10.00 €</b>
+  </button>
+</li>
+</ul>
+    </div>
+  </section>
+  
+  <section class="card c-utilities">
+    <h2><button type="button" data-open aria-expanded="false"><span>Utilities</span><span class="sum">10.00 €</span></button></h2>
+    <div class="inside"><ul data-sort>
+<li>
+  <button type="button" class="entry" data-entry data-id="45" data-type="expense" data-category="utilities"
+          data-amount="10.00" data-place="" data-comment=""
+          data-date="2026-03-20" data-time="12:00">
+    
+    <span class="what"><b>Utilities</b></span>
+    <small>20 Mar</small>
+    <b class="sum">10.00 €</b>
+  </button>
+</li>
+</ul>
+    </div>
+  </section>
+  
+  <section class="card c-travel">
+    <h2><button type="button" data-open aria-expanded="false"><span>Travel</span><span class="sum">10.00 €</span></button></h2>
+    <div class="inside"><ul data-sort>
+<li>
+  <button type="button" class="entry" data-entry data-id="44" data-type="expense" data-category="travel"
+          data-amount="10.00" data-place="" data-comment=""
+          data-date="2026-03-20" data-time="12:00">
+    
+    <span class="what"><b>Travel</b></span>
+    <small>20 Mar</small>
+    <b class="sum">10.00 €</b>
+  </button>
+</li>
+</ul>
+    </div>
+  </section>
+  
+  <section class="card c-taxes">
+    <h2><button type="button" data-open aria-expanded="false"><span>Taxes</span><span class="sum">10.00 €</span></button></h2>
+    <div class="inside"><ul data-sort>
+<li>
+  <button type="button" class="entry" data-entry data-id="43" data-type="expense" data-category="taxes"
+          data-amount="10.00" data-place="" data-comment=""
+          data-date="2026-03-20" data-time="12:00">
+    
+    <span class="what"><b>Taxes</b></span>
+    <small>20 Mar</small>
+    <b class="sum">10.00 €</b>
+  </button>
+</li>
+</ul>
+    </div>
+  </section>
+  
+  <section class="card c-subscriptions">
+    <h2><button type="button" data-open aria-expanded="false"><span>Subscriptions &amp; Memberships</span><span class="sum">10.00 €</span></button></h2>
+    <div class="inside"><ul data-sort>
+<li>
+  <button type="button" class="entry" data-entry data-id="41" data-type="expense" data-category="subscriptions"
+          data-amount="10.00" data-place="" data-comment=""
+          data-date="2026-03-20" data-time="12:00">
+    
+    <span class="what"><b>Subscriptions &amp; Memberships</b></span>
+    <small>20 Mar</small>
+    <b class="sum">10.00 €</b>
+  </button>
+</li>
+</ul>
+    </div>
+  </section>
+  
+  <section class="card c-savings">
+    <h2><button type="button" data-open aria-expanded="false"><span>Savings &amp; Investments</span><span class="sum">10.00 €</span></button></h2>
+    <div class="inside"><ul data-sort>
+<li>
+  <button type="button" class="entry" data-entry data-id="39" data-type="expense" data-category="savings"
+          data-amount="10.00" data-place="" data-comment=""
+          data-date="2026-03-20" data-time="12:00">
+    
+    <span class="what"><b>Savings &amp; Investments</b></span>
+    <small>20 Mar</small>
+    <b class="sum">10.00 €</b>
+  </button>
+</li>
+</ul>
+    </div>
+  </section>
+  
+  <section class="card c-pets">
+    <h2><button type="button" data-open aria-expanded="false"><span>Pets</span><span class="sum">10.00 €</span></button></h2>
+    <div class="inside"><ul data-sort>
+<li>
+  <button type="button" class="entry" data-entry data-id="37" data-type="expense" data-category="pets"
+          data-amount="10.00" data-place="" data-comment=""
+          data-date="2026-03-20" data-time="12:00">
+    
+    <span class="what"><b>Pets</b></span>
+    <small>20 Mar</small>
+    <b class="sum">10.00 €</b>
+  </button>
+</li>
+</ul>
+    </div>
+  </section>
+  
+  <section class="card c-loans">
+    <h2><button type="button" data-open aria-expanded="false"><span>Loan Payments</span><span class="sum">10.00 €</span></button></h2>
+    <div class="inside"><ul data-sort>
+<li>
+  <button type="button" class="entry" data-entry data-id="36" data-type="expense" data-category="loans"
+          data-amount="10.00" data-place="" data-comment=""
+          data-date="2026-03-20" data-time="12:00">
+    
+    <span class="what"><b>Loan Payments</b></span>
+    <small>20 Mar</small>
+    <b class="sum">10.00 €</b>
+  </button>
+</li>
+</ul>
+    </div>
+  </section>
+  
+  <section class="card c-insurance">
+    <h2><button type="button" data-open aria-expanded="false"><span>Insurance</span><span class="sum">10.00 €</span></button></h2>
+    <div class="inside"><ul data-sort>
+<li>
+  <button type="button" class="entry" data-entry data-id="35" data-type="expense" data-category="insurance"
+          data-amount="10.00" data-place="" data-comment=""
+          data-date="2026-03-20" data-time="12:00">
+    
+    <span class="what"><b>Insurance</b></span>
+    <small>20 Mar</small>
+    <b class="sum">10.00 €</b>
+  </button>
+</li>
+</ul>
+    </div>
+  </section>
+  
+  <section class="card c-home_maintenance">
+    <h2><button type="button" data-open aria-expanded="false"><span>Home Maintenance</span><span class="sum">10.00 €</span></button></h2>
+    <div class="inside"><ul data-sort>
+<li>
+  <button type="button" class="entry" data-entry data-id="34" data-type="expense" data-category="home_maintenance"
+          data-amount="10.00" data-place="" data-comment=""
+          data-date="2026-03-20" data-time="12:00">
+    
+    <span class="what"><b>Home Maintenance</b></span>
+    <small>20 Mar</small>
+    <b class="sum">10.00 €</b>
+  </button>
+</li>
+</ul>
+    </div>
+  </section>
+  
+  <section class="card c-health">
+    <h2><button type="button" data-open aria-expanded="false"><span>Health &amp; Fitness</span><span class="sum">10.00 €</span></button></h2>
+    <div class="inside"><ul data-sort>
+<li>
+  <button type="button" class="entry" data-entry data-id="33" data-type="expense" data-category="health"
+          data-amount="10.00" data-place="" data-comment=""
+          data-date="2026-03-20" data-time="12:00">
+    
+    <span class="what"><b>Health &amp; Fitness</b></span>
+    <small>20 Mar</small>
+    <b class="sum">10.00 €</b>
+  </button>
+</li>
+</ul>
+    </div>
+  </section>
+  
+  <section class="card c-gifts">
+    <h2><button type="button" data-open aria-expanded="false"><span>Gifts &amp; Donations</span><span class="sum">10.00 €</span></button></h2>
+    <div class="inside"><ul data-sort>
+<li>
+  <button type="button" class="entry" data-entry data-id="31" data-type="expense" data-category="gifts"
+          data-amount="10.00" data-place="" data-comment=""
+          data-date="2026-03-20" data-time="12:00">
+    
+    <span class="what"><b>Gifts &amp; Donations</b></span>
+    <small>20 Mar</small>
+    <b class="sum">10.00 €</b>
+  </button>
+</li>
+</ul>
+    </div>
+  </section>
+  
+  <section class="card c-entertainment">
+    <h2><button type="button" data-open aria-expanded="false"><span>Entertainment</span><span class="sum">10.00 €</span></button></h2>
+    <div class="inside"><ul data-sort>
+<li>
+  <button type="button" class="entry" data-entry data-id="30" data-type="expense" data-category="entertainment"
+          data-amount="10.00" data-place="" data-comment=""
+          data-date="2026-03-20" data-time="12:00">
+    
+    <span class="what"><b>Entertainment</b></span>
+    <small>20 Mar</small>
+    <b class="sum">10.00 €</b>
+  </button>
+</li>
+</ul>
+    </div>
+  </section>
+  
+  <section class="card c-credit_card">
+    <h2><button type="button" data-open aria-expanded="false"><span>Credit Card Payments</span><span class="sum">10.00 €</span></button></h2>
+    <div class="inside"><ul data-sort>
+<li>
+  <button type="button" class="entry" data-entry data-id="28" data-type="expense" data-category="credit_card"
+          data-amount="10.00" data-place="" data-comment=""
+          data-date="2026-03-20" data-time="12:00">
+    
+    <span class="what"><b>Credit Card Payments</b></span>
+    <small>20 Mar</small>
+    <b class="sum">10.00 €</b>
+  </button>
+</li>
+</ul>
+    </div>
+  </section>
+  
+  <section class="card c-education">
+    <h2><button type="button" data-open aria-expanded="false"><span>Childcare &amp; Education</span><span class="sum">10.00 €</span></button></h2>
+    <div class="inside"><ul data-sort>
+<li>
+  <button type="button" class="entry" data-entry data-id="27" data-type="expense" data-category="education"
+          data-amount="10.00" data-place="" data-comment=""
+          data-date="2026-03-20" data-time="12:00">
+    
+    <span class="what"><b>Childcare &amp; Education</b></span>
+    <small>20 Mar</small>
+    <b class="sum">10.00 €</b>
+  </button>
+</li>
+</ul>
+    </div>
+  </section>
+  
+  <section class="card c-beauty">
+    <h2><button type="button" data-open aria-expanded="false"><span>Beauty &amp; Personal Care</span><span class="sum">10.00 €</span></button></h2>
+    <div class="inside"><ul data-sort>
+<li>
+  <button type="button" class="entry" data-entry data-id="26" data-type="expense" data-category="beauty"
+          data-amount="10.00" data-place="" data-comment=""
+          data-date="2026-03-20" data-time="12:00">
+    
+    <span class="what"><b>Beauty &amp; Personal Care</b></span>
+    <small>20 Mar</small>
+    <b class="sum">10.00 €</b>
+  </button>
+</li>
+</ul>
+    </div>
+  </section>
+  
+  <section class="card c-income">
+    <h2><button type="button" data-open aria-expanded="false"><span>Gifts</span><span class="sum">+100.01 €</span></button></h2>
+    <div class="inside"><ul data-sort>
+<li>
+  <button type="button" class="entry" data-entry data-id="13" data-type="income" data-category="gifts"
+          data-amount="0.01" data-place="Found on the street" data-comment=""
+          data-date="2026-03-31" data-time="13:00">
+    
+    <span class="what"><b>Found on the street</b></span>
+    <small>31 Mar</small>
+    <b class="sum">0.01 €</b>
+  </button>
+</li>
+
+<li>
+  <button type="button" class="entry" data-entry data-id="51" data-type="income" data-category="gifts"
+          data-amount="100.00" data-place="" data-comment=""
+          data-date="2026-03-20" data-time="12:00">
+    
+    <span class="what"><b>Gifts</b></span>
+    <small>20 Mar</small>
+    <b class="sum">100.00 €</b>
+  </button>
+</li>
+</ul>
+    </div>
+  </section>
+  
+  <section class="card c-income">
+    <h2><button type="button" data-open aria-expanded="false"><span>Other</span><span class="sum">+100.00 €</span></button></h2>
+    <div class="inside"><ul data-sort>
+<li>
+  <button type="button" class="entry" data-entry data-id="57" data-type="income" data-category="other"
+          data-amount="100.00" data-place="" data-comment=""
+          data-date="2026-03-20" data-time="12:00">
+    
+    <span class="what"><b>Other</b></span>
+    <small>20 Mar</small>
+    <b class="sum">100.00 €</b>
+  </button>
+</li>
+</ul>
+    </div>
+  </section>
+  
+  <section class="card c-income">
+    <h2><button type="button" data-open aria-expanded="false"><span>Salary</span><span class="sum">+100.00 €</span></button></h2>
+    <div class="inside"><ul data-sort>
+<li>
+  <button type="button" class="entry" data-entry data-id="56" data-type="income" data-category="salary"
+          data-amount="100.00" data-place="" data-comment=""
+          data-date="2026-03-20" data-time="12:00">
+    
+    <span class="what"><b>Salary</b></span>
+    <small>20 Mar</small>
+    <b class="sum">100.00 €</b>
+  </button>
+</li>
+</ul>
+    </div>
+  </section>
+  
+  <section class="card c-income">
+    <h2><button type="button" data-open aria-expanded="false"><span>Rental Income</span><span class="sum">+100.00 €</span></button></h2>
+    <div class="inside"><ul data-sort>
+<li>
+  <button type="button" class="entry" data-entry data-id="55" data-type="income" data-category="rental_income"
+          data-amount="100.00" data-place="" data-comment=""
+          data-date="2026-03-20" data-time="12:00">
+    
+    <span class="what"><b>Rental Income</b></span>
+    <small>20 Mar</small>
+    <b class="sum">100.00 €</b>
+  </button>
+</li>
+</ul>
+    </div>
+  </section>
+  
+  <section class="card c-income">
+    <h2><button type="button" data-open aria-expanded="false"><span>Refunds</span><span class="sum">+100.00 €</span></button></h2>
+    <div class="inside"><ul data-sort>
+<li>
+  <button type="button" class="entry" data-entry data-id="54" data-type="income" data-category="refunds"
+          data-amount="100.00" data-place="" data-comment=""
+          data-date="2026-03-20" data-time="12:00">
+    
+    <span class="what"><b>Refunds</b></span>
+    <small>20 Mar</small>
+    <b class="sum">100.00 €</b>
+  </button>
+</li>
+</ul>
+    </div>
+  </section>
+  
+  <section class="card c-income">
+    <h2><button type="button" data-open aria-expanded="false"><span>Investments</span><span class="sum">+100.00 €</span></button></h2>
+    <div class="inside"><ul data-sort>
+<li>
+  <button type="button" class="entry" data-entry data-id="53" data-type="income" data-category="investments"
+          data-amount="100.00" data-place="" data-comment=""
+          data-date="2026-03-20" data-time="12:00">
+    
+    <span class="what"><b>Investments</b></span>
+    <small>20 Mar</small>
+    <b class="sum">100.00 €</b>
+  </button>
+</li>
+</ul>
+    </div>
+  </section>
+  
+  <section class="card c-income">
+    <h2><button type="button" data-open aria-expanded="false"><span>Government Benefits</span><span class="sum">+100.00 €</span></button></h2>
+    <div class="inside"><ul data-sort>
+<li>
+  <button type="button" class="entry" data-entry data-id="52" data-type="income" data-category="government_benefits"
+          data-amount="100.00" data-place="" data-comment=""
+          data-date="2026-03-20" data-time="12:00">
+    
+    <span class="what"><b>Government Benefits</b></span>
+    <small>20 Mar</small>
+    <b class="sum">100.00 €</b>
+  </button>
+</li>
+</ul>
+    </div>
+  </section>
+  
+  <section class="card c-income">
+    <h2><button type="button" data-open aria-expanded="false"><span>Freelance</span><span class="sum">+100.00 €</span></button></h2>
+    <div class="inside"><ul data-sort>
+<li>
+  <button type="button" class="entry" data-entry data-id="50" data-type="income" data-category="freelance"
+          data-amount="100.00" data-place="" data-comment=""
+          data-date="2026-03-20" data-time="12:00">
+    
+    <span class="what"><b>Freelance</b></span>
+    <small>20 Mar</small>
+    <b class="sum">100.00 €</b>
+  </button>
+</li>
+</ul>
+    </div>
+  </section>
+  
+  <section class="card c-income">
+    <h2><button type="button" data-open aria-expanded="false"><span>Dividends</span><span class="sum">+100.00 €</span></button></h2>
+    <div class="inside"><ul data-sort>
+<li>
+  <button type="button" class="entry" data-entry data-id="49" data-type="income" data-category="dividends"
+          data-amount="100.00" data-place="" data-comment=""
+          data-date="2026-03-20" data-time="12:00">
+    
+    <span class="what"><b>Dividends</b></span>
+    <small>20 Mar</small>
+    <b class="sum">100.00 €</b>
+  </button>
+</li>
+</ul>
+    </div>
+  </section>
+  
+  <section class="card c-income">
+    <h2><button type="button" data-open aria-expanded="false"><span>Business Income</span><span class="sum">+100.00 €</span></button></h2>
+    <div class="inside"><ul data-sort>
+<li>
+  <button type="button" class="entry" data-entry data-id="48" data-type="income" data-category="business"
+          data-amount="100.00" data-place="" data-comment=""
+          data-date="2026-03-20" data-time="12:00">
+    
+    <span class="what"><b>Business Income</b></span>
+    <small>20 Mar</small>
+    <b class="sum">100.00 €</b>
+  </button>
+</li>
+</ul>
+    </div>
+  </section>
+  
+  <section class="card c-income">
+    <h2><button type="button" data-open aria-expanded="false"><span>Old stuff</span><span class="sum">+43.21 €</span></button></h2>
+    <div class="inside"><ul data-sort>
+<li>
+  <button type="button" class="entry" data-entry data-id="59" data-type="income" data-category="old_stuff"
+          data-amount="43.21" data-place="" data-comment=""
+          data-date="2026-03-10" data-time="10:00">
+    
+    <span class="what"><b>Old stuff</b></span>
+    <small>10 Mar</small>
+    <b class="sum">43.21 €</b>
+  </button>
+</li>
+</ul>
+    </div>
+  </section>
+  
+</div>
+
+</main>
+
+<div class="add"><button type="button" class="btn" id="add" data-date="2026-03-01" data-month>Add entry</button></div>
+
+<dialog id="dialog" aria-labelledby="dialog-title">
+  <form id="entry-form" method="post" action="/" data-add="/" data-edit="/update_tx" data-delete="/delete_tx">
+    <input type="hidden" name="csrf_token" value="TOKEN">
+    <input type="hidden" name="tx_id">
+    <input type="hidden" name="tx_time">
+    <div class="dialog-top"><h2 id="dialog-title">New entry</h2>
+      <button type="button" class="icon" id="close" aria-label="Close"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="switch">
+      <label><input type="radio" name="type" value="expense" checked><span>Expense</span></label>
+      <label><input type="radio" name="type" value="income"><span>Income</span></label>
+    </div>
+    <div class="card paper" id="paper">
+      <h3 id="paper-title">Choose a category</h3>
+      <label class="amount"><span class="sr">Amount in euros</span>
+        <input name="amount" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00" maxlength="13" required><span aria-hidden="true">€</span></label>
+      <label><span class="sr">Place</span><input name="place" type="text" maxlength="100" autocomplete="off" placeholder="Place"></label>
+      <label><span class="sr">Date</span><input name="date" type="date" min="1900-01-01" max="2200-12-31" required></label>
+      <label><span class="sr">Comment</span><input name="comment" type="text" maxlength="250" autocomplete="off" placeholder="Comment"></label>
+    </div>
+    
+    <fieldset class="chips" data-kind="expense" ><legend class="sr">Category</legend>
+      <label class="c-beauty"><input type="radio" name="expense-category" value="beauty"><span>Beauty &amp; Personal Care</span></label><label class="c-education"><input type="radio" name="expense-category" value="education"><span>Childcare &amp; Education</span></label><label class="c-credit_card"><input type="radio" name="expense-category" value="credit_card"><span>Credit Card Payments</span></label><label class="c-dining"><input type="radio" name="expense-category" value="dining"><span>Dining Out</span></label><label class="c-entertainment"><input type="radio" name="expense-category" value="entertainment"><span>Entertainment</span></label><label class="c-gifts"><input type="radio" name="expense-category" value="gifts"><span>Gifts &amp; Donations</span></label><label class="c-grocery"><input type="radio" name="expense-category" value="grocery"><span>Grocery</span></label><label class="c-health"><input type="radio" name="expense-category" value="health"><span>Health &amp; Fitness</span></label><label class="c-home_maintenance"><input type="radio" name="expense-category" value="home_maintenance"><span>Home Maintenance</span></label><label class="c-insurance"><input type="radio" name="expense-category" value="insurance"><span>Insurance</span></label><label class="c-loans"><input type="radio" name="expense-category" value="loans"><span>Loan Payments</span></label><label class="c-pets"><input type="radio" name="expense-category" value="pets"><span>Pets</span></label><label class="c-rent"><input type="radio" name="expense-category" value="rent"><span>Rent</span></label><label class="c-savings"><input type="radio" name="expense-category" value="savings"><span>Savings &amp; Investments</span></label><label class="c-shopping"><input type="radio" name="expense-category" value="shopping"><span>Shopping</span></label><label class="c-subscriptions"><input type="radio" name="expense-category" value="subscriptions"><span>Subscriptions &amp; Memberships</span></label><label class="c-transport"><input type="radio" name="expense-category" value="transport"><span>Transportation</span></label><label class="c-taxes"><input type="radio" name="expense-category" value="taxes"><span>Taxes</span></label><label class="c-travel"><input type="radio" name="expense-category" value="travel"><span>Travel</span></label><label class="c-utilities"><input type="radio" name="expense-category" value="utilities"><span>Utilities</span></label><label class="c-work"><input type="radio" name="expense-category" value="work"><span>Work</span></label><label class="c-other"><input type="radio" name="expense-category" value="other"><span>Other</span></label>
+    </fieldset>
+    
+    <fieldset class="chips" data-kind="income" hidden><legend class="sr">Category</legend>
+      <label class="c-income"><input type="radio" name="income-category" value="business"><span>Business Income</span></label><label class="c-income"><input type="radio" name="income-category" value="dividends"><span>Dividends</span></label><label class="c-income"><input type="radio" name="income-category" value="freelance"><span>Freelance</span></label><label class="c-income"><input type="radio" name="income-category" value="gifts"><span>Gifts</span></label><label class="c-income"><input type="radio" name="income-category" value="government_benefits"><span>Government Benefits</span></label><label class="c-income"><input type="radio" name="income-category" value="investments"><span>Investments</span></label><label class="c-income"><input type="radio" name="income-category" value="refunds"><span>Refunds</span></label><label class="c-income"><input type="radio" name="income-category" value="rental_income"><span>Rental Income</span></label><label class="c-income"><input type="radio" name="income-category" value="salary"><span>Salary</span></label><label class="c-income"><input type="radio" name="income-category" value="other"><span>Other</span></label>
+    </fieldset>
+    
+    <div class="pad" aria-label="Number pad">
+      <button type="button" data-key="1">1</button><button type="button" data-key="2">2</button><button type="button" data-key="3">3</button><button type="button" data-key="4">4</button><button type="button" data-key="5">5</button><button type="button" data-key="6">6</button><button type="button" data-key="7">7</button><button type="button" data-key="8">8</button><button type="button" data-key="9">9</button><button type="button" data-key=".">.</button><button type="button" data-key="0">0</button>
+      <button type="button" data-key="back" aria-label="Delete last digit">←</button>
+    </div>
+    <p class="error" id="form-error" role="alert" hidden></p>
+    <div class="save"><button type="button" class="btn quiet" id="delete" hidden>Delete</button><button class="btn" id="save">Save</button></div>
+  </form>
+</dialog>
+<script src="/static/app.js"></script>
+
+</body>
+</html>
