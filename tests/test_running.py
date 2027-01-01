@@ -30,7 +30,7 @@ from tests import pg
 from tests.base import AppTestCase  # first: it prepares the database for the app
 from tests.conftest import REAL_COST
 from tokens import hash_token
-from utils import passwords
+from utils import passwords, two_factor
 
 NAME = f"{pg.DATABASE}_running"
 PASSWORD = "goodpassword1"
@@ -140,7 +140,9 @@ class RunningTests(unittest.TestCase):
                                INSERT INTO entries(user_id, amount_cents, occurred_at, category, type, place)
                                SELECT id, -100, timestamp '2026-01-15 10:00' + n * interval '1 day', 'grocery', 'expense', %s
                                FROM person, generate_series(0, 89) n""", (f"{name}@vsteschenko.me", password, f"Shop of {name}"))
-            con.execute("INSERT INTO two_factor(user_id, secret, last_step) SELECT id, 'x', 0 FROM users")
+            for user_id, in con.execute("SELECT id FROM users").fetchall():
+                con.execute("INSERT INTO two_factor(user_id, secret, last_step) VALUES (%s, %s, 0)",
+                            (user_id, two_factor.encrypt(two_factor.new_secret(), user_id)))
             con.execute("""INSERT INTO devices(user_id, token_hash, name, created_at, last_seen, code_until)
                            SELECT id, %s, 'Test', now(), now(), now() + interval '1 day' FROM users""",
                         (hash_token(urllib.parse.quote(DEVICE)),))

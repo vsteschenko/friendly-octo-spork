@@ -1,15 +1,19 @@
 """What happens when the database can't be reached, and how others find out."""
 import psycopg
 from flask import request
+from nacl.exceptions import CryptoError
+
 from app import app
+from store import two_factor
 from store.db import transaction
 
 
 @app.route('/healthz')
 def healthz():
-    """For the deploy script and the alerts. An unreachable database ends up in the handler below."""
+    """For the deploy script and the alerts. An unreachable database or a wrong key ends up in the handlers below."""
     with transaction() as con:
         con.execute("SELECT 1 FROM users LIMIT 1")
+    two_factor.check_key()
     return 'ok'
 
 
@@ -20,6 +24,12 @@ def database_unavailable(error):
     if request.accept_mimetypes.best == 'application/json':
         return {'error': message}, 503
     return message, 503, {'Retry-After': '60'}
+
+
+@app.errorhandler(CryptoError)
+def wrong_key(error):
+    app.logger.error("TWO_FACTOR_KEY is not the one the secrets were stored with. Put the right one back, see README")
+    return "Ledger can't check codes from the app right now. You can log in with a recovery code.", 503
 
 
 @app.before_request

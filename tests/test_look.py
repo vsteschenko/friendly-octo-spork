@@ -108,7 +108,7 @@ class AccountPagesTests(LookTestCase):
         self.check("second-step-code", self.client.get("/login/code"))
         self.check("second-step-code-wrong", self.post("/login/code", code=code))
         self.check("second-step-recovery-wrong", self.post("/login/code", recovery_code="ABC"))
-        for _ in range(3):
+        for _ in range(4):
             self.post("/login/code", code=code)
         self.check("second-step-too-many", self.post("/login/code", code=code), 429)
 

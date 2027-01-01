@@ -21,7 +21,7 @@ Subject: You already have a Ledger account
 To: me@vsteschenko.me
 From: Ledger <slava@vsteschenko.me>
 Subject: Ledger now asks for a code from your phone
-<html><body><p>Hi!</p><p>An authenticator app was just connected to your Ledger account.</p><p>If this wasn't you, someone knows your password. Open Ledger, set a new one with "Forgot password?" and reply to this email.</p></body></html>
+<html><body><p>Hi!</p><p>An authenticator app was just connected to your Ledger account.</p><p>If you did not save your recovery codes, you can get new ones in Ledger: menu, Security.</p><p>If this wasn't you, someone knows your password. Open Ledger, set a new one with "Forgot password?" and reply to this email.</p></body></html>
 
 To: me@vsteschenko.me
 From: Ledger <slava@vsteschenko.me>

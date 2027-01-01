@@ -23,13 +23,14 @@ def start(user_id, password_hash, device_id):
 
 
 def find(token):
-    """Whose session it is: user_id, email and device_id. None if it ended, or if this person has no second step yet."""
+    """Whose session it is: user_id, email and device_id. None if it ended, or if this person has no second step yet.
+    Sessions without a device come from the version before the second step, should it have to run again."""
     now = datetime.now(timezone.utc)
     key = hash_token(token)
     with transaction() as con:
         row = con.execute("""SELECT s.user_id, u.email, s.device_id, s.last_seen
                              FROM sessions s JOIN users u ON u.id = s.user_id JOIN two_factor t ON t.user_id = s.user_id
-                             WHERE s.token_hash = %s AND s.last_seen >= %s AND s.created_at >= %s""",
+                             WHERE s.token_hash = %s AND s.device_id IS NOT NULL AND s.last_seen >= %s AND s.created_at >= %s""",
                           (key, now - IDLE_LIMIT, now - TOTAL_LIMIT)).fetchone()
         if row and now - row["last_seen"] > timedelta(minutes=1):
             con.execute("UPDATE sessions SET last_seen = %s WHERE token_hash = %s", (now, key))

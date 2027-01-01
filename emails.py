@@ -89,7 +89,8 @@ NOT_YOU = ('<p>If this wasn\'t you, someone knows your password. Open Ledger, se
 
 def send_two_factor_on_email(email):
     _send(email, "Ledger now asks for a code from your phone", "Ledger",
-          f'<p>Hi!</p><p>An authenticator app was just connected to your Ledger account.</p>{NOT_YOU}',
+          f'<p>Hi!</p><p>An authenticator app was just connected to your Ledger account.</p>'
+          f'<p>If you did not save your recovery codes, you can get new ones in Ledger: menu, Security.</p>{NOT_YOU}',
           "Two-factor login")
 
 

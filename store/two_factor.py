@@ -11,6 +11,14 @@ def is_on(user_id):
         return con.execute("SELECT 1 FROM two_factor WHERE user_id = %s", (user_id,)).fetchone() is not None
 
 
+def check_key():
+    """Raises CryptoError if TWO_FACTOR_KEY is not the one the secrets were stored with."""
+    with transaction() as con:
+        row = con.execute("SELECT user_id, secret FROM two_factor ORDER BY created_at LIMIT 1").fetchone()
+    if row:
+        two_factor.decrypt(row["secret"], row["user_id"])
+
+
 def turn_on(user_id, password_hash, secret, step, replace=False):
     """Returns the new recovery codes; only their hashes are stored. Signs out everywhere and forgets
     the known devices: their permission came from the earlier phone.

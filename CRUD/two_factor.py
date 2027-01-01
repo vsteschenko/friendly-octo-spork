@@ -13,7 +13,7 @@ from utils import two_factor
 from utils.passwords import check_password
 
 WRONG_CODES = ({"limit": 5, "window_seconds": 15 * 60}, {"limit": 20, "window_seconds": 24 * 3600})
-TOO_MANY = "Too many wrong codes. Please try again later."
+TOO_MANY = "Too many wrong codes. Try again later or use a recovery code."
 WRONG_CODE = "This code is wrong or was already used."
 
 
@@ -63,14 +63,19 @@ def connect_phone(person, replacing):
 
 
 def check_code(user_id, email, check):
-    """Runs `check` and counts it if the code was wrong. Returns its result, or None if there were too many wrong codes.
+    """For the 6 digits from the app. Runs `check` and counts it if the code was wrong. Returns its result, or None if there were too many wrong codes.
     Counted before checking, so that many guesses at the same moment can't all pass."""
     short, day = WRONG_CODES
     key = str(user_id)
     if limits.is_over("code", key, **day) or limits.hit("code", key, **short):
         app.logger.warning(f"Rate limit: too many wrong codes for {email}")
         return None
-    if check():
+    try:
+        correct = check()
+    except Exception:  # our problem, not a wrong code
+        limits.undo("code", key)
+        raise
+    if correct:
         limits.undo("code", key)
         return True
     app.logger.warning(f"Wrong code for {email}")
@@ -80,6 +85,7 @@ def check_code(user_id, email, check):
 
 
 def use_recovery_code(user_id, email, code):
+    """Not limited: these codes can't be guessed, and wrong codes typed by someone else must not lock the owner out."""
     left = store.use_recovery_code(user_id, code)
     if left is None:
         return False
@@ -101,12 +107,18 @@ def login_code():
     lost_phone = 'recovery_code' in request.form
 
     if lost_phone:
-        correct = check_code(user_id, email, lambda: use_recovery_code(user_id, email, request.form['recovery_code']))
+        correct = use_recovery_code(user_id, email, request.form['recovery_code'])
     else:
         correct = check_code(user_id, email, lambda: store.use_code(user_id, request.form.get('code', '')))
     if correct:
         pending.end(session['pending'])
-        return let_in(person, redirect(url_for('index')))
+        if not lost_phone:
+            return let_in(person, redirect(url_for('index')))
+        response = let_in(person, redirect(url_for('connect_new_authenticator')))
+        if 'sid' in session:
+            # That may have been the last code, so a new phone must not need another one
+            allow_new_phone(person)
+        return response
     if correct is None:
         return render_template('login_code.html', lost_phone=lost_phone, error=TOO_MANY), 429
     return render_template('login_code.html', lost_phone=lost_phone, error=WRONG_CODE)
@@ -150,27 +162,39 @@ def prove(title, text):
     if two_factor.looks_like_a_code(code):
         correct = check_code(user["id"], user["email"], lambda: store.use_code(user["id"], code))
     else:
-        correct = check_code(user["id"], user["email"], lambda: use_recovery_code(user["id"], user["email"], code))
+        correct = use_recovery_code(user["id"], user["email"], code)
     if correct is None:
         return page(TOO_MANY, 429)
     return (user, None) if correct else page(WRONG_CODE)
 
 
+def allow_new_phone(person):
+    """This browser just proved who it is and has an hour to connect another phone."""
+    session['new_phone'] = pending.start(person["user_id"], person["password_hash"], two_factor.new_secret())
+
+
+def new_phone():
+    person = session.get('new_phone') and pending.find(session['new_phone'])
+    return person if person and person["user_id"] == g.user_id else None
+
+
 @app.route('/security/authenticator', methods=['GET', 'POST'])
 @signed_in
 def new_authenticator():
+    if new_phone():
+        return redirect(url_for('connect_new_authenticator'))
     user, page = prove("New authenticator app", "For a new phone or another app. First show that it's you.")
     if page:
         return page
-    session['new_phone'] = pending.start(user["id"], user["password_hash"], two_factor.new_secret())
+    allow_new_phone({"user_id": user["id"], "password_hash": user["password_hash"]})
     return redirect(url_for('connect_new_authenticator'))
 
 
 @app.route('/security/authenticator/new', methods=['GET', 'POST'])
 @signed_in
 def connect_new_authenticator():
-    person = session.get('new_phone') and pending.find(session['new_phone'])
-    if not person or person["user_id"] != g.user_id:
+    person = new_phone()
+    if not person:
         return redirect(url_for('new_authenticator'))
     return connect_phone(person, replacing=True)
 

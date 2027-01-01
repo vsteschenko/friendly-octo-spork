@@ -1,6 +1,7 @@
 """Signing in: the password, then the code from the phone."""
 import base64
 import html
+import os
 import re
 import time
 from datetime import timedelta
@@ -160,7 +161,7 @@ class TwoStepsTests(StepsTestCase):
         self.sign_out()
         self.password()
         r = self.client.post("/login/code", data=dict(recovery_code=codes[0].lower()))
-        self.assertEqual(r.headers["Location"], "/")
+        self.assertEqual(r.headers["Location"], "/security/authenticator/new")
         self.assertEqual(self.signed_in_as(), EMAIL)
         self.assertEqual(self.mails("recovery_code_used"), [("recovery_code_used", EMAIL, 9)])
         self.sign_out()
@@ -176,6 +177,25 @@ class TwoStepsTests(StepsTestCase):
         self.password()
         self.assertEqual(self.client.post("/login/code", data=dict(recovery_code=codes[3])).status_code, 302)
         self.assertEqual(self.signed_in_as(), EMAIL)
+        # The phone is gone and no code is left, so nothing more may be asked for before a new phone is connected
+        self.later(minutes=25)
+        self.assertEqual(self.client.get("/security/authenticator").headers["Location"], "/security/authenticator/new")
+        page = self.client.get("/security/authenticator/new").get_data(as_text=True)
+        self.assertIn("Not now", page)
+        self.secrets[EMAIL] = self.key_on(page)
+        r = self.client.post("/security/authenticator/new", data=dict(code=self.phone()))
+        self.assertIn("Save your recovery codes", r.get_data(as_text=True))
+        self.sign_out()
+        self.later(seconds=60)
+        self.password()
+        self.assertEqual(self.code().headers["Location"], "/")
+
+    def test_a_code_from_the_phone_does_not_allow_a_new_phone(self):
+        self.set_up()
+        self.sign_out()
+        self.password()
+        self.code()
+        self.assertEqual(self.client.get("/security/authenticator/new").headers["Location"], "/security/authenticator")
 
     def test_device_cookie_on_the_real_site(self):
         self.set_up()
@@ -271,7 +291,9 @@ class NotEnoughTests(StepsTestCase):
         key = self.key_on(self.client.get("/login/setup").get_data(as_text=True))
         self.assertEqual(self.key_on(self.client.get("/login/setup").get_data(as_text=True)), key)
         self.assertEqual(self.key_on(self.client.post("/login/setup", data=dict(code="1")).get_data(as_text=True)), key)
-        self.later(minutes=11)  # installing the app took long
+        self.later(minutes=55)  # installing the app took long
+        self.assertEqual(self.client.get("/login/setup").status_code, 200)
+        self.later(minutes=6)
         self.assertEqual(self.client.get("/login/setup").headers["Location"], "/login")
         self.password()
         self.assertEqual(self.key_on(self.client.get("/login/setup").get_data(as_text=True)), key)
@@ -333,6 +355,38 @@ class NotEnoughTests(StepsTestCase):
         self.set_up(client=app.test_client())
         self.assertEqual(self.query("SELECT count(*) FROM sessions WHERE token_hash = 'old'"), [(0,)])
 
+    def test_sessions_of_the_previous_version_are_never_accepted(self):
+        """If that version has to come back for a while, it signs people in with the password only."""
+        self.set_up()
+        self.query("UPDATE sessions SET device_id = NULL")
+        self.assertIsNone(self.signed_in_as())
+
+
+class WrongKeyTests(StepsTestCase):
+    """TWO_FACTOR_KEY on the server is not the one the secrets were stored with."""
+
+    def test_it_is_noticed_and_recovery_codes_still_work(self):
+        codes = self.set_up()
+        self.sign_out()
+        half_way = app.test_client()
+        self.create_verified_user(OTHER)
+        self.password(OTHER, client=half_way)
+        self.password()
+        self.assertEqual(self.client.get("/healthz").status_code, 200)
+        with patch.dict(os.environ, TWO_FACTOR_KEY="22" * 32):
+            self.assertEqual(self.client.get("/healthz").status_code, 503)  # a deploy goes back to the previous version
+            for _ in range(7):
+                r = self.code()
+                self.assertEqual(r.status_code, 503)
+                self.assertIn("recovery code", r.get_data(as_text=True))
+            self.assertEqual(half_way.get("/login/setup").headers["Location"], "/login")
+            self.assertEqual(self.password(OTHER, client=half_way), "/login/setup")
+            self.assertEqual(half_way.get("/login/setup").status_code, 200)
+            self.assertEqual(self.client.post("/login/code", data=dict(recovery_code=codes[0])).status_code, 302)
+        self.sign_out()
+        self.password()
+        self.assertEqual(self.code().headers["Location"], "/")  # nothing was counted or lost
+
 
 class LimitTests(StepsTestCase):
     def setUp(self):
@@ -350,10 +404,9 @@ class LimitTests(StepsTestCase):
         self.assertEqual(self.mails("many_wrong_codes"), [])
         self.wrong(1)
         self.assertEqual(self.mails("many_wrong_codes"), [("many_wrong_codes", EMAIL, None)])
-        for form in (dict(code=self.phone()), dict(recovery_code=self.recovery[0])):
-            r = self.client.post("/login/code", data=form)
-            self.assertEqual(r.status_code, 429)
-            self.assertIn("Too many wrong codes", r.get_data(as_text=True))
+        r = self.code()
+        self.assertEqual(r.status_code, 429)
+        self.assertIn("Too many wrong codes", r.get_data(as_text=True))
         other = app.test_client()
         self.password(client=other)
         self.assertEqual(self.code(client=other).status_code, 429)  # counted for the account, not the browser
@@ -361,6 +414,15 @@ class LimitTests(StepsTestCase):
         self.later(minutes=16)
         self.password()
         self.assertEqual(self.code().headers["Location"], "/")
+
+    def test_recovery_codes_work_after_too_many_wrong_codes(self):
+        """They are too long to guess. Someone else's wrong codes must not take away the owner's way in."""
+        for _ in range(10):
+            r = self.client.post("/login/code", data=dict(recovery_code="wrong"))
+            self.assertEqual(r.status_code, 200)
+        self.wrong(5)
+        self.assertEqual(self.client.post("/login/code", data=dict(recovery_code=self.recovery[0])).status_code, 302)
+        self.assertEqual(self.signed_in_as(), EMAIL)
 
     def test_twenty_wrong_codes_in_a_day(self):
         for _ in range(4):

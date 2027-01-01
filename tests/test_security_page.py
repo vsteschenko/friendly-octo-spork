@@ -122,7 +122,9 @@ class NewPhoneTests(SecurityTestCase):
         self.assertEqual(self.client.get("/security/authenticator/new").headers["Location"], "/security/authenticator")
         self.assertEqual(self.client.post("/security/authenticator/new", data=dict(code="1")).headers["Location"], "/security/authenticator")
         self.prove("/security/authenticator")
-        self.later(minutes=11)
+        for _ in range(3):
+            self.assertEqual(self.signed_in_as(), EMAIL)  # still active, or the session itself would end
+            self.later(minutes=21)
         self.assertEqual(self.client.get("/security/authenticator/new").headers["Location"], "/security/authenticator")
 
     def test_a_half_finished_login_is_not_a_proof(self):
