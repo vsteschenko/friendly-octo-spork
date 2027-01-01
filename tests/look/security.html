@@ -1,0 +1,42 @@
+<!-- 200 security.html -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#e9e4ff">
+  <title>Security · Ledger</title>
+  <link rel="preload" href="/static/fonts/sora-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/static/app.css">
+  <link rel="apple-touch-icon" href="/static/apple-touch-icon.png" sizes="180x180">
+  <link rel="icon" href="/static/icon-32.png" type="image/png">
+  <link rel="icon" href="/static/icon.svg" sizes="any" type="image/svg+xml">
+  
+</head>
+<body class="auth">
+
+<main>
+  <a class="logo" href="/">Ledger</a>
+  <div class="deck"><div class="card white">
+<h1>Security</h1>
+<h2>Your devices</h2>
+<ul class="devices">
+<li><div class="what"><b>Unknown browser</b><small>This device</small></div>
+  <form method="post" action="/security/sign_out"><input type="hidden" name="csrf_token" value="TOKEN"><button name="device" value="2" aria-label="Sign out Unknown browser">Sign out</button></form></li>
+<li><div class="what"><b>Safari on iPhone</b><small>Last active 31 March 2026 · no code until 30 April</small></div>
+  <form method="post" action="/security/sign_out"><input type="hidden" name="csrf_token" value="TOKEN"><button name="device" value="1" aria-label="Sign out Safari on iPhone">Sign out</button></form></li>
+</ul>
+
+<form method="post" action="/security/sign_out"><input type="hidden" name="csrf_token" value="TOKEN"><button class="btn small" name="all_others" value="1">Sign out all others</button></form>
+
+<h2>Your phone</h2>
+<ul class="devices">
+  <li><a href="/security/authenticator">New authenticator app</a></li>
+  <li><a href="/security/recovery_codes">New recovery codes</a> <small>10 left</small></li>
+</ul>
+<p class="links"><a href="/">Back to Ledger</a></p>
+</div></div>
+</main>
+
+</body>
+</html>

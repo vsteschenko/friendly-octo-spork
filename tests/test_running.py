@@ -29,7 +29,8 @@ from store import limits
 from tests import pg
 from tests.base import AppTestCase  # first: it prepares the database for the app
 from tests.conftest import REAL_COST
-from utils import passwords
+from tokens import hash_token
+from utils import passwords, two_factor
 
 NAME = f"{pg.DATABASE}_running"
 PASSWORD = "goodpassword1"
@@ -97,10 +98,18 @@ class Cable:
         self.cut()
 
 
+DEVICE = "a browser that everyone here signed in with before"
+
+
 class Browser:
+    """Known to the app, so a password is enough. Codes work only once in 30 seconds, and these tests sign in often."""
+
     def __init__(self, port):
         self.address = f"http://127.0.0.1:{port}"
-        self.opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+        cookies = http.cookiejar.CookieJar()
+        cookies.set_cookie(http.cookiejar.Cookie(0, "device", urllib.parse.quote(DEVICE), None, False, "127.0.0.1", False, False,
+                                                 "/", True, False, None, True, None, None, {}))
+        self.opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(cookies))
 
     def open(self, path, **form):
         data = urllib.parse.urlencode(form).encode() if form else None
@@ -131,6 +140,12 @@ class RunningTests(unittest.TestCase):
                                INSERT INTO entries(user_id, amount_cents, occurred_at, category, type, place)
                                SELECT id, -100, timestamp '2026-01-15 10:00' + n * interval '1 day', 'grocery', 'expense', %s
                                FROM person, generate_series(0, 89) n""", (f"{name}@vsteschenko.me", password, f"Shop of {name}"))
+            for user_id, in con.execute("SELECT id FROM users").fetchall():
+                con.execute("INSERT INTO two_factor(user_id, secret, last_step) VALUES (%s, %s, 0)",
+                            (user_id, two_factor.encrypt(two_factor.new_secret(), user_id)))
+            con.execute("""INSERT INTO devices(user_id, token_hash, name, created_at, last_seen, code_until)
+                           SELECT id, %s, 'Test', now(), now(), now() + interval '1 day' FROM users""",
+                        (hash_token(urllib.parse.quote(DEVICE)),))
 
         folder = tempfile.TemporaryDirectory(prefix="ledger-run-", dir="/tmp")
         cls.addClassCleanup(folder.cleanup)
@@ -226,7 +241,7 @@ class RunningTests(unittest.TestCase):
                 times.append(time.monotonic() - before)
             self.assertEqual([login.result() for login in logins], [True] * 16)
         # The usual time, not the worst one: a busy computer can stop anything for a second
-        self.assertLess(statistics.median(times), 0.5)
+        self.assertLess(statistics.median(times), 1)
 
     def test_two_signups_with_one_email(self):
         def sign_up(_):

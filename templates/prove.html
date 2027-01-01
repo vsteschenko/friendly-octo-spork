@@ -1,0 +1,15 @@
+{% extends "auth.html" %}
+{% from "fields.html" import field %}
+{% block title %}{{ title }} · Ledger{% endblock %}
+{% block card %}
+<h1>{{ title }}</h1>
+<p>{{ text }}</p>
+<form method="post" action="{{ url_for(request.endpoint) }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  {{ field('Password', 'password', 'password', 'current-password') }}
+  {{ field('Code from the app', 'proof', 'text', 'one-time-code', 'Or one of your recovery codes') }}
+  {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+  <button class="btn">Continue</button>
+</form>
+<p class="links"><a href="{{ url_for('security') }}">Back to security</a></p>
+{% endblock %}

@@ -6,7 +6,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from unittest.mock import patch
 
 import emails
-from tests.base import AppTestCase, app
+from tests.base import AppTestCase, _really_post, app
 
 EMAIL = "someone@vsteschenko.me"
 
@@ -42,6 +42,12 @@ class FakeBrevo:
 
 
 class EmailSendingTests(AppTestCase):
+    def setUp(self):
+        super().setUp()
+        really = patch("emails._post", _really_post)
+        really.start()
+        self.addCleanup(really.stop)
+
     def deliver(self, level):
         """Send one email and return the log as it is really written, with addresses masked."""
         with app.app_context(), self.assertLogs(app.logger, level) as logs:

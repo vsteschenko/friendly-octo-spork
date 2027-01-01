@@ -14,6 +14,7 @@
     <summary class="icon" aria-label="Account">{{ ui.icon('user') }}</summary>
     <div><p>{{ g.email }}</p>
       <a href="{{ url_for('change_password') }}">Change password</a>
+      <a href="{{ url_for('security') }}">Security</a>
       <form method="post" action="{{ url_for('logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button>Sign out</button></form>
       <a href="{{ url_for('delete_account') }}">Delete account</a></div>
   </details>

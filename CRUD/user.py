@@ -1,10 +1,11 @@
 from functools import wraps
-from urllib.parse import quote
 
 from flask import g, request, render_template, redirect, url_for, session
 from app import app
-from emails import send_delete_account_email, send_reset_password_email, send_verification_email, send_account_exists_email
-from store import limits, sessions, users
+from emails import (send_account_exists_email, send_delete_account_email, send_password_changed_email, send_reset_password_email,
+                    send_verification_email)
+from store import devices, limits, pending, sessions, two_factor as second_step, users
+from utils import two_factor
 from utils.passwords import TooManyLogins, check_password, hash_password, is_old, password_problem
 from utils.utils import email_validator, get_client_ip
 
@@ -17,15 +18,18 @@ def too_many_logins(error):
 # Keeps login timing the same for unknown emails.
 DUMMY_PASSWORD_HASH = hash_password("no such account")
 
+# For people who are signed in and type their password again. Counted per account.
+WRONG_PASSWORDS = {"action": "change_password", "limit": 5, "window_seconds": 15 * 60}
+
 
 @app.before_request
 def who_is_asking():
-    g.user_id = g.email = None
+    g.user_id = g.email = g.device_id = None
     if request.endpoint == 'static' or 'sid' not in session:
         return
     found = sessions.find(session['sid'])
     if found:
-        g.user_id, g.email = found["user_id"], found["email"]
+        g.user_id, g.email, g.device_id = found["user_id"], found["email"], found["device_id"]
     else:
         del session['sid']
 
@@ -99,6 +103,33 @@ def convert_password(user, password):
     return user if user and check_password(password, user["password_hash"]) else None
 
 
+def start_session(user_id, password_hash, device_id):
+    """Only after both steps. Returns False if the password was changed since it was checked."""
+    session.clear()
+    token = sessions.start(user_id, password_hash, device_id)
+    if token is None:
+        return False
+    session['sid'] = token
+    return True
+
+
+def after_password(user):
+    """The password was right. Returns the address of the next step, or None if it was changed since it was checked."""
+    earlier, new_secret = session.get('pending', ''), None
+    if second_step.is_on(user["id"]):
+        device_id = devices.without_code(user["id"], request.cookies.get(app.config['DEVICE_COOKIE_NAME'], ''))
+        if device_id:
+            return url_for('index') if start_session(user["id"], user["password_hash"], device_id) else None
+    else:
+        new_secret = pending.earlier_secret(earlier, user["id"]) or two_factor.new_secret()
+    token = pending.start(user["id"], user["password_hash"], new_secret)
+    session.clear()
+    if token is None:
+        return None
+    session['pending'] = token
+    return url_for('two_factor_setup' if new_secret else 'login_code')
+
+
 @app.route('/login', methods=['GET', 'POST'])
 def login():
     if request.method == 'POST':
@@ -137,23 +168,17 @@ def login():
             limits.record_login(email, ip, success=False)
             return render_template('login.html', error="Invalid email or password")
 
-        # None if the password was changed since it was checked
-        token = user["is_verified"] and sessions.start(user["id"], user["password_hash"])
-        if token is None:
-            return render_template('login.html', error="Invalid email or password")
-
         if not user["is_verified"]:
             app.logger.warning(f'Failed login attempt - Email not verified. Email: {email}')
             limits.record_login(email, ip, success=False)
             return render_template('login.html', error="Please verify your email")
         
-        session.clear()
-        session['sid'] = token
-
+        next_step = after_password(user)
+        if not next_step:
+            return render_template('login.html', error="Invalid email or password")
         limits.record_login(email, ip, success=True)
-
-        app.logger.info(f'{email} successfully logged in')
-        return redirect(url_for('index'))
+        app.logger.info(f'{email} -- correct password')
+        return redirect(next_step)
 
     return render_template('login.html')
 
@@ -168,21 +193,12 @@ def logout():
     return redirect(url_for('login'))
 
 
-def page_from_email(template, **values):
-    """The code is after "#" in the link, so only static/link.js sees it and puts it into the form.
-    Links sent before January 2027 have it in the address: move it."""
-    if request.args.get('token'):
-        page = 'confirm_deletion' if request.endpoint == 'delete_account' else request.endpoint
-        return redirect(f"{url_for(page)}#{quote(request.args['token'])}")
-    return render_template(template, **values)
-
-
 @app.route('/verify', methods=['GET', 'POST'])
 def verify():
     """The emailed link opens a form; the account is verified only after the
     user enters the password they signed up with."""
     if request.method == 'GET':
-        return page_from_email("verification_email.html")
+        return render_template("verification_email.html")  # static/link.js takes the code from the address
 
     token = request.form.get('token', '')
     user = users.by_code(token, "verify")
@@ -212,7 +228,7 @@ def change_password():
         new_password = request.form['new_password']
         confirm_password = request.form['confirm_password']
 
-        limit = dict(action="change_password", key=str(user["id"]), limit=5, window_seconds=900)
+        limit = dict(WRONG_PASSWORDS, key=str(user["id"]))
         if limits.is_over(**limit):
             app.logger.warning(f"Rate limit: too many wrong current passwords for {email}")
             return render_template('change_password.html', error="Too many wrong passwords. Try again in 15 minutes."), 429
@@ -232,9 +248,8 @@ def change_password():
         if not users.set_password(user["id"], user["password_hash"], new_hash):  # changed meanwhile
             return render_template('change_password.html', error="Current password is incorrect")
         # That ended every session. This browser stays signed in with a new one.
-        session['sid'] = sessions.start(user["id"], new_hash)
-        if session['sid'] is None:
-            del session['sid']
+        send_password_changed_email(email)
+        if not start_session(user["id"], new_hash, g.device_id):
             return redirect(url_for('login'))
 
         app.logger.info(f"{email} -- changed password")
@@ -287,8 +302,9 @@ def reset_password():
 
         if not users.reset_password(token, hash_password(new_password)):
             return render_template('reset_password.html', bad_link=True), 400
+        send_password_changed_email(user["email"])
         return render_template('reset_password.html', success="Password changed successfully")
-    return page_from_email('reset_password.html')
+    return render_template('reset_password.html')  # static/link.js takes the code from the address
 
 @app.route("/delete_account/confirm", methods=['GET', 'POST'])
 def confirm_deletion():
@@ -307,12 +323,8 @@ def confirm_deletion():
 
 
 @app.route("/delete_account", methods=['GET', 'POST'])
+@signed_in
 def delete_account():
-    if request.method == 'GET' and request.args.get('token'):
-        return page_from_email('delete_account.html')
-    if not g.user_id:
-        return ask_to_sign_in()
-
     if request.method == 'POST':
         email = request.form.get('email', '').lower()
 

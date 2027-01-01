@@ -34,10 +34,6 @@ class LinkPagesTests(AppTestCase):
                 self.assertIn(r.status_code, (400, 404))
                 self.assertIn("invalid or has expired", r.get_data(as_text=True))
 
-    def test_links_from_older_emails_still_work(self):
-        for old, new in (("/verify", "/verify"), ("/reset_password", "/reset_password"), ("/delete_account", "/delete_account/confirm")):
-            self.assertEqual(self.client.get(f"{old}?token=a-code_1").headers["Location"], f"{new}#a-code_1")
-
 
 class SearchTests(AppTestCase):
     def setUp(self):

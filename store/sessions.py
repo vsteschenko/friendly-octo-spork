@@ -8,7 +8,7 @@ IDLE_LIMIT = timedelta(minutes=30)
 TOTAL_LIMIT = timedelta(hours=8)
 
 
-def start(user_id, password_hash):
+def start(user_id, password_hash, device_id):
     """Returns the secret for the browser's cookie, or None if the password is not the one that was checked any more."""
     now = datetime.now(timezone.utc)
     token = generate_token()
@@ -17,21 +17,24 @@ def start(user_id, password_hash):
         if not con.execute("SELECT 1 FROM users WHERE id = %s AND password_hash = %s FOR SHARE", (user_id, password_hash)).fetchone():
             return None
         con.execute("DELETE FROM sessions WHERE last_seen < %s OR created_at < %s", (now - IDLE_LIMIT, now - TOTAL_LIMIT))
-        con.execute("INSERT INTO sessions(token_hash, user_id, created_at, last_seen) VALUES (%s, %s, %s, %s)",
-                    (hash_token(token), user_id, now, now))
+        con.execute("INSERT INTO sessions(token_hash, user_id, created_at, last_seen, device_id) VALUES (%s, %s, %s, %s, %s)",
+                    (hash_token(token), user_id, now, now, device_id))
     return token
 
 
 def find(token):
-    """Whose session it is: user_id and email. None if it ended."""
+    """Whose session it is: user_id, email and device_id. None if it ended, or if this person has no second step yet.
+    Sessions without a device come from the version before the second step, should it have to run again."""
     now = datetime.now(timezone.utc)
     key = hash_token(token)
     with transaction() as con:
-        row = con.execute("""SELECT s.user_id, u.email, s.last_seen FROM sessions s JOIN users u ON u.id = s.user_id
-                             WHERE s.token_hash = %s AND s.last_seen >= %s AND s.created_at >= %s""",
+        row = con.execute("""SELECT s.user_id, u.email, s.device_id, s.last_seen
+                             FROM sessions s JOIN users u ON u.id = s.user_id JOIN two_factor t ON t.user_id = s.user_id
+                             WHERE s.token_hash = %s AND s.device_id IS NOT NULL AND s.last_seen >= %s AND s.created_at >= %s""",
                           (key, now - IDLE_LIMIT, now - TOTAL_LIMIT)).fetchone()
         if row and now - row["last_seen"] > timedelta(minutes=1):
             con.execute("UPDATE sessions SET last_seen = %s WHERE token_hash = %s", (now, key))
+            con.execute("UPDATE devices SET last_seen = %s WHERE id = %s", (now, row["device_id"]))
     return row
 
 

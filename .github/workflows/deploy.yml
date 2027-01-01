@@ -82,7 +82,7 @@ jobs:
             echo "The app must not be able to change the tables"; exit 1
           fi
           docker run -d --name ledger $run -p 127.0.0.1:8001:5000 \
-            -e SECRET_KEY=only-for-this-check -e DATABASE_URL="$address=ledger_app" "$image"
+            -e SECRET_KEY=only-for-this-check -e TWO_FACTOR_KEY="$(printf '11%.0s' $(seq 32))" -e DATABASE_URL="$address=ledger_app" "$image"
           for page in healthz login; do
             curl -fsS --retry 20 --retry-delay 1 --retry-all-errors -o /dev/null "http://127.0.0.1:8001/$page" \
               || { docker logs ledger; exit 1; }

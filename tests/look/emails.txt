@@ -17,3 +17,28 @@ To: me@vsteschenko.me
 From: Ledger <slava@vsteschenko.me>
 Subject: You already have a Ledger account
 <html><body><p>Hi!</p><p>Someone tried to sign up for Ledger with this email, but you already have an account.</p><p><a href="http://127.0.0.1:5001/login">Log in</a> or, if you forgot your password, <a href="http://127.0.0.1:5001/forgot_password">reset it</a>.</p><p>If this wasn't you, you can ignore this email.</p></body></html>
+
+To: me@vsteschenko.me
+From: Ledger <slava@vsteschenko.me>
+Subject: Ledger now asks for a code from your phone
+<html><body><p>Hi!</p><p>An authenticator app was just connected to your Ledger account.</p><p>If you did not save your recovery codes, you can get new ones in Ledger: menu, Security.</p><p>If this wasn't you, someone knows your password. Open Ledger, set a new one with "Forgot password?" and reply to this email.</p></body></html>
+
+To: me@vsteschenko.me
+From: Ledger <slava@vsteschenko.me>
+Subject: A recovery code was used
+<html><body><p>Hi!</p><p>Someone just logged in to your Ledger account with a recovery code. Codes left: 9.</p><p>If this wasn't you, someone knows your password. Open Ledger, set a new one with "Forgot password?" and reply to this email.</p></body></html>
+
+To: me@vsteschenko.me
+From: Ledger <slava@vsteschenko.me>
+Subject: Wrong codes for your Ledger account
+<html><body><p>Hi!</p><p>Someone typed the right password for your Ledger account and then a wrong code 5 times. They did not get in.</p><p>If this wasn't you, someone knows your password. Open Ledger, set a new one with "Forgot password?" and reply to this email.</p></body></html>
+
+To: me@vsteschenko.me
+From: Ledger <slava@vsteschenko.me>
+Subject: Your Ledger password was changed
+<html><body><p>Hi!</p><p>The password of your Ledger account was just changed.</p><p>If this wasn't you, open Ledger, set a new one with "Forgot password?" and reply to this email.</p></body></html>
+
+To: me@vsteschenko.me
+From: Slava <slava@vsteschenko.me>
+Subject: Your Ledger login was reset
+<html><body><p>Hi!</p><p>The phone and the recovery codes of your Ledger account were removed because you asked for it. At the next login you connect a phone again. Your entries and your password stay the same.</p><p>If you did not ask for this, reply to this email at once.</p></body></html>

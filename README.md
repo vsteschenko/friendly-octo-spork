@@ -42,6 +42,7 @@
    FLASK_ENV=development
    DATABASE_URL=dbname=ledger user=ledger_app
    SECRET_KEY=<output of: python -c "import secrets; print(secrets.token_hex(32))">
+   TWO_FACTOR_KEY=<run the same command again>
    BREVO_API_KEY=<optional locally; without it emails fail and are logged>
    # LOG_FILE=app.log   (optional: also write logs to a file)
    ```
@@ -82,8 +83,12 @@ and publishes it as `ghcr.io/vsteschenko/friendly-octo-spork:<commit>`; the scri
 backs up the database, tries new migrations and undoes them, runs them, starts the new version and goes
 back to the previous one if it doesn't answer.
 
-The container gets `DATABASE_URL`, `SECRET_KEY` and `BREVO_API_KEY`. Its file
-system is read-only except `/tmp`, and PostgreSQL recognises it by its user (build argument `APP_UID`).
+The container gets `DATABASE_URL`, `SECRET_KEY`, `TWO_FACTOR_KEY` and `BREVO_API_KEY`. `TWO_FACTOR_KEY` encrypts
+the secrets of the authenticator apps. Keep a copy outside the server. With another key `/healthz` fails and
+codes from the apps are not accepted. People still get in with a recovery code and connect their app again, or with `reset_2fa.py`.
+Someone who lost both the phone and the recovery codes: make sure who is asking, then run `python reset_2fa.py` in the
+container. It keeps the entries and the password, and the person gets an email.
+The container's file system is read-only except `/tmp`, and PostgreSQL recognises it by its user (build argument `APP_UID`).
 
 `utils/known_passwords.txt` holds leaked passwords that new accounts can't use: the lines with 10 or more
 characters of `Pwdb_top-1000000.txt` from [SecLists](https://github.com/danielmiessler/SecLists) (MIT licence,

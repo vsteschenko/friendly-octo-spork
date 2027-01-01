@@ -1,0 +1,19 @@
+{% extends "auth.html" %}
+{% block title %}Security · Ledger{% endblock %}
+{% block card %}
+<h1>Security</h1>
+<h2>Your devices</h2>
+<ul class="devices">
+{% for device in devices %}<li><div class="what"><b>{{ device.name }}</b><small>{% if device.id == g.device_id %}This device{% else %}Last active {{ device.last_seen.strftime('%-d %B %Y') }}{% endif %}{% if device.code_until and device.code_until > now %} · no code until {{ device.code_until.strftime('%-d %B') }}{% endif %}</small></div>
+  <form method="post" action="{{ url_for('sign_out_device') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button name="device" value="{{ device.id }}" aria-label="Sign out {{ device.name }}">Sign out</button></form></li>
+{% endfor %}</ul>
+{% if devices|length > 1 %}
+<form method="post" action="{{ url_for('sign_out_device') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn small" name="all_others" value="1">Sign out all others</button></form>
+{% endif %}
+<h2>Your phone</h2>
+<ul class="devices">
+  <li><a href="{{ url_for('new_authenticator') }}">New authenticator app</a></li>
+  <li><a href="{{ url_for('new_recovery_codes') }}">New recovery codes</a> <small>{{ codes_left }} left</small></li>
+</ul>
+<p class="links"><a href="{{ url_for('index') }}">Back to Ledger</a></p>
+{% endblock %}

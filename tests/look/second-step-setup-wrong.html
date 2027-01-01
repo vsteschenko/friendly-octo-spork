@@ -1,0 +1,48 @@
+<!-- 200 two_factor_setup.html -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#e9e4ff">
+  <title>Set up your phone · Ledger</title>
+  <link rel="preload" href="/static/fonts/sora-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/static/app.css">
+  <link rel="apple-touch-icon" href="/static/apple-touch-icon.png" sizes="180x180">
+  <link rel="icon" href="/static/icon-32.png" type="image/png">
+  <link rel="icon" href="/static/icon.svg" sizes="any" type="image/svg+xml">
+  
+</head>
+<body class="auth">
+
+<main>
+  <a class="logo" href="/">Ledger</a>
+  <div class="deck"><div class="card white">
+<h1>Protect your account</h1>
+<p>Ledger now also asks for a code from your phone, so a stolen password is not enough to see your entries.</p>
+<ol class="steps">
+  <li>Install an authenticator app, for example Google Authenticator or Microsoft Authenticator. If you already have one, use it.</li>
+  <li>Scan this picture with the app.
+    <div class="qr" role="img" aria-label="QR code for the authenticator app">QR PICTURE</div>
+    <p>Are you on that phone now? <a href="otpauth://totp/Ledger:me%40vsteschenko.me?secret=KEY&amp;issuer=Ledger">Open the app</a></p>
+    <p>Or type this key into the app:</p>
+    <code class="key">KEY</code></li>
+  <li>Type the 6 digits the app shows for Ledger.</li>
+</ol>
+<form method="post" action="/login/setup">
+  <input type="hidden" name="csrf_token" value="TOKEN">
+  
+<label class="field"><span>Code from the app</span><input type="text" name="code" inputmode="numeric" autocomplete="one-time-code" required></label>
+
+  
+<label class="tick"><input type="checkbox" name="remember" value="1"><span>Don't ask for a code on this device for 30 days<small>Only if nobody else uses it</small></span></label>
+
+  <p class="error" role="alert">That code is not right. Wait for the next one and check that the phone&#39;s clock is set automatically.</p>
+  <button class="btn">Continue</button>
+</form>
+
+</div></div>
+</main>
+
+</body>
+</html>
