@@ -13,6 +13,7 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -28,6 +29,7 @@ jobs:
     needs: test
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
       packages: write
@@ -46,6 +48,8 @@ jobs:
             -e SECRET_KEY=only-for-this-check -e DATABASE=/data/ledger.db "ghcr.io/$GITHUB_REPOSITORY:$GITHUB_SHA"
           curl -fsS --retry 20 --retry-delay 1 --retry-all-errors -o /dev/null http://127.0.0.1:8001/login \
             || { docker logs ledger; exit 1; }
+          docker exec ledger python create_db.py
+          docker exec ledger python create_db.py --check
       # Only the commit id is used as a tag, so a deploy can't pick up something else.
       - name: Publish
         env:
@@ -59,6 +63,7 @@ jobs:
     needs: [test, image]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     concurrency:
       group: deploy-production
       cancel-in-progress: false
