@@ -85,6 +85,8 @@ back to the previous one if it doesn't answer.
 
 The container gets `DATABASE_URL`, `SECRET_KEY`, `TWO_FACTOR_KEY` and `BREVO_API_KEY`. `TWO_FACTOR_KEY` encrypts
 the secrets of the authenticator apps. Keep a copy outside the server: without it everyone has to set up their app again.
+Someone who lost both the phone and the recovery codes: make sure who is asking, then run `python reset_2fa.py` in the
+container. It keeps the entries and the password, and the person gets an email.
 The container's file system is read-only except `/tmp`, and PostgreSQL recognises it by its user (build argument `APP_UID`).
 
 `utils/known_passwords.txt` holds leaked passwords that new accounts can't use: the lines with 10 or more

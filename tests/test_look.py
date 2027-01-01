@@ -12,7 +12,7 @@ import pytest
 from flask import Response
 
 import emails
-from tests.base import PASSWORD, app
+from tests.base import PASSWORD, PHONE, app
 from tests.look import COMPARED, EMAIL, RENDERED, SAVED, LookTestCase
 from utils import two_factor
 
@@ -112,6 +112,19 @@ class AccountPagesTests(LookTestCase):
             self.post("/login/code", code=code)
         self.check("second-step-too-many", self.post("/login/code", code=code), 429)
 
+    def test_security(self):
+        self.create_verified_user(EMAIL)
+        self.login(EMAIL, client=app.test_client())
+        self.login(EMAIL)
+        self.query("UPDATE devices SET code_until = last_seen + interval '30 days', name = 'Safari on iPhone' WHERE id = 1")
+        self.check("security", self.client.get("/security"))
+        self.check("security-prove", self.client.get("/security/authenticator"))
+        self.check("security-prove-wrong", self.post("/security/recovery_codes", password=WRONG))
+        self.query("UPDATE two_factor SET last_step = 0")
+        code = two_factor.code_for(PHONE, int(time.time() // 30))
+        self.post("/security/authenticator", password=PASSWORD, proof=code)
+        self.check("security-new-phone", self.client.get("/security/authenticator/new"))
+
     def test_login_page_out_of_date(self):
         app.config["WTF_CSRF_ENABLED"] = True
         self.addCleanup(app.config.update, WTF_CSRF_ENABLED=False)
@@ -191,6 +204,7 @@ class AccountPagesTests(LookTestCase):
             emails.send_recovery_code_used_email(EMAIL, 9)
             emails.send_many_wrong_codes_email(EMAIL)
             emails.send_password_changed_email(EMAIL)
+            emails.send_two_factor_reset_email(EMAIL)
         self.check_text("emails", "\n".join(
             f"To: {m['to'][0]['email']}\nFrom: {m['sender']['name']} <{m['sender']['email']}>\nSubject: {m['subject']}\n{m['htmlContent']}\n"
             for m in sent))

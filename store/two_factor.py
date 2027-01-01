@@ -12,7 +12,8 @@ def is_on(user_id):
 
 
 def turn_on(user_id, password_hash, secret, step, replace=False):
-    """Returns the new recovery codes; only their hashes are stored. Signs out everywhere.
+    """Returns the new recovery codes; only their hashes are stored. Signs out everywhere and forgets
+    the known devices: their permission came from the earlier phone.
     `step` belongs to the code that was typed to prove that the app works, so that code can't be used again.
     Returns None if the password is not the one that was checked any more, or if there already is an authenticator
     and this is not meant to replace it: someone else who knows the password may have been faster."""
@@ -25,7 +26,8 @@ def turn_on(user_id, password_hash, secret, step, replace=False):
                 WHERE %s
                 """, (user_id, two_factor.encrypt(secret, user_id), step, replace)).rowcount != 1:
             return None
-        con.execute("DELETE FROM pending_logins WHERE user_id = %s", (user_id,))
+        for table in ("pending_logins", "devices"):
+            con.execute(f"DELETE FROM {table} WHERE user_id = %s", (user_id,))
         sessions.end_all(con, user_id)
         return _new_recovery_codes(con, user_id)
 
@@ -50,6 +52,11 @@ def use_recovery_code(user_id, code):
         if con.execute("DELETE FROM recovery_codes WHERE user_id = %s AND hash = %s",
                        (user_id, two_factor.hash_recovery_code(code))).rowcount != 1:
             return None
+        return con.execute("SELECT count(*) AS left FROM recovery_codes WHERE user_id = %s", (user_id,)).fetchone()["left"]
+
+
+def recovery_codes_left(user_id):
+    with transaction() as con:
         return con.execute("SELECT count(*) AS left FROM recovery_codes WHERE user_id = %s", (user_id,)).fetchone()["left"]
 
 

@@ -1,5 +1,4 @@
 from functools import wraps
-from urllib.parse import quote
 
 from flask import g, request, render_template, redirect, url_for, session
 from app import app
@@ -18,6 +17,9 @@ def too_many_logins(error):
 
 # Keeps login timing the same for unknown emails.
 DUMMY_PASSWORD_HASH = hash_password("no such account")
+
+# For people who are signed in and type their password again. Counted per account.
+WRONG_PASSWORDS = {"action": "change_password", "limit": 5, "window_seconds": 15 * 60}
 
 
 @app.before_request
@@ -191,21 +193,12 @@ def logout():
     return redirect(url_for('login'))
 
 
-def page_from_email(template, **values):
-    """The code is after "#" in the link, so only static/link.js sees it and puts it into the form.
-    Links sent before January 2027 have it in the address: move it."""
-    if request.args.get('token'):
-        page = 'confirm_deletion' if request.endpoint == 'delete_account' else request.endpoint
-        return redirect(f"{url_for(page)}#{quote(request.args['token'])}")
-    return render_template(template, **values)
-
-
 @app.route('/verify', methods=['GET', 'POST'])
 def verify():
     """The emailed link opens a form; the account is verified only after the
     user enters the password they signed up with."""
     if request.method == 'GET':
-        return page_from_email("verification_email.html")
+        return render_template("verification_email.html")  # static/link.js takes the code from the address
 
     token = request.form.get('token', '')
     user = users.by_code(token, "verify")
@@ -235,7 +228,7 @@ def change_password():
         new_password = request.form['new_password']
         confirm_password = request.form['confirm_password']
 
-        limit = dict(action="change_password", key=str(user["id"]), limit=5, window_seconds=900)
+        limit = dict(WRONG_PASSWORDS, key=str(user["id"]))
         if limits.is_over(**limit):
             app.logger.warning(f"Rate limit: too many wrong current passwords for {email}")
             return render_template('change_password.html', error="Too many wrong passwords. Try again in 15 minutes."), 429
@@ -311,7 +304,7 @@ def reset_password():
             return render_template('reset_password.html', bad_link=True), 400
         send_password_changed_email(user["email"])
         return render_template('reset_password.html', success="Password changed successfully")
-    return page_from_email('reset_password.html')
+    return render_template('reset_password.html')  # static/link.js takes the code from the address
 
 @app.route("/delete_account/confirm", methods=['GET', 'POST'])
 def confirm_deletion():
@@ -330,12 +323,8 @@ def confirm_deletion():
 
 
 @app.route("/delete_account", methods=['GET', 'POST'])
+@signed_in
 def delete_account():
-    if request.method == 'GET' and request.args.get('token'):
-        return page_from_email('delete_account.html')
-    if not g.user_id:
-        return ask_to_sign_in()
-
     if request.method == 'POST':
         email = request.form.get('email', '').lower()
 

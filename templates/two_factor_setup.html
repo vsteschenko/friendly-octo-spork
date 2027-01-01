@@ -2,8 +2,8 @@
 {% from "fields.html" import code_field, remember_box %}
 {% block title %}Set up your phone · Ledger{% endblock %}
 {% block card %}
-<h1>Protect your account</h1>
-<p>Ledger now also asks for a code from your phone, so a stolen password is not enough to see your entries.</p>
+<h1>{{ 'New authenticator app' if replacing else 'Protect your account' }}</h1>
+<p>{% if replacing %}From now on only the new app will work, and you get new recovery codes. Until you finish, the old app keeps working.{% else %}Ledger now also asks for a code from your phone, so a stolen password is not enough to see your entries.{% endif %}</p>
 <ol class="steps">
   <li>Install an authenticator app, for example Google Authenticator or Microsoft Authenticator. If you already have one, use it.</li>
   <li>Scan this picture with the app.
@@ -13,7 +13,7 @@
     <code class="key">{% for part in key|batch(4) %}{{ part|join }}{{ ' ' if not loop.last }}{% endfor %}</code></li>
   <li>Type the 6 digits the app shows for Ledger.</li>
 </ol>
-<form method="post" action="{{ url_for('two_factor_setup') }}">
+<form method="post" action="{{ url_for(request.endpoint) }}">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   {{ code_field() }}
   {{ remember_box() }}

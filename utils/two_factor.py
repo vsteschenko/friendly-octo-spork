@@ -45,11 +45,16 @@ def code_for(secret, step):
     return f"{(int.from_bytes(digest[start:start + 4], 'big') & 0x7fffffff) % 1_000_000:06}"
 
 
+def looks_like_a_code(text):
+    """6 digits. Recovery codes are longer."""
+    return re.fullmatch("[0-9]{6}", "".join(text.split())) is not None
+
+
 def matching_step(secret, code, now):
     """Which 30-second step the code belongs to, or None. The clock may be one step off."""
-    code = "".join(code.split())
-    if not re.fullmatch("[0-9]{6}", code):
+    if not looks_like_a_code(code):
         return None
+    code = "".join(code.split())
     current = int(now // STEP)
     for step in (current, current - 1, current + 1):
         if hmac.compare_digest(code_for(secret, step), code):

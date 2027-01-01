@@ -1,19 +1,20 @@
 """The second step of signing in: the code from the phone."""
 import time
 
+from datetime import datetime, timezone
+
 from flask import g, redirect, render_template, request, session, url_for
 
 from app import app
-from CRUD.user import start_session
+from CRUD.user import WRONG_PASSWORDS, signed_in, start_session
 from emails import send_many_wrong_codes_email, send_recovery_code_used_email, send_two_factor_on_email
-from store import devices, limits, pending, two_factor as store
+from store import devices, limits, pending, two_factor as store, users
 from utils import two_factor
+from utils.passwords import check_password
 
 WRONG_CODES = ({"limit": 5, "window_seconds": 15 * 60}, {"limit": 20, "window_seconds": 24 * 3600})
-
-
-def waiting_login():
-    return pending.find(session['pending']) if 'pending' in session else None
+TOO_MANY = "Too many wrong codes. Please try again later."
+WRONG_CODE = "This code is wrong or was already used."
 
 
 def start_again():
@@ -34,17 +35,21 @@ def let_in(person, response):
 
 @app.route('/login/setup', methods=['GET', 'POST'])
 def two_factor_setup():
-    person = waiting_login()
+    person = 'pending' in session and pending.find(session['pending'])
     if not person:
         return start_again()
     if not person["new_secret"]:
         return redirect(url_for('login_code'))
+    return connect_phone(person, replacing=False)
 
+
+def connect_phone(person, replacing):
+    """Shows the key and checks that the app really has it before anything changes."""
     error = None
     if request.method == 'POST':
         step = two_factor.matching_step(person["new_secret"], request.form.get('code', ''), time.time())
         if step is not None:
-            codes = store.turn_on(person["user_id"], person["password_hash"], person["new_secret"], step)
+            codes = store.turn_on(person["user_id"], person["password_hash"], person["new_secret"], step, replace=replacing)
             if not codes:  # set up in another browser, or the password changed, a moment ago
                 return start_again()
             app.logger.info(f"{person['email']} -- turned on two-factor login")
@@ -53,7 +58,7 @@ def two_factor_setup():
         error = "That code is not right. Wait for the next one and check that the phone's clock is set automatically."
 
     link = two_factor.setup_link(person["new_secret"], person["email"])
-    return render_template('two_factor_setup.html', error=error, link=link, qr=two_factor.qr_svg(link),
+    return render_template('two_factor_setup.html', replacing=replacing, error=error, link=link, qr=two_factor.qr_svg(link),
                            key=two_factor.readable(person["new_secret"]))
 
 
@@ -74,9 +79,17 @@ def check_code(user_id, email, check):
     return False
 
 
+def use_recovery_code(user_id, email, code):
+    left = store.use_recovery_code(user_id, code)
+    if left is None:
+        return False
+    send_recovery_code_used_email(email, left)
+    return True
+
+
 @app.route('/login/code', methods=['GET', 'POST'])
 def login_code():
-    person = waiting_login()
+    person = 'pending' in session and pending.find(session['pending'])
     if not person:
         return start_again()
     if person["new_secret"]:
@@ -87,19 +100,86 @@ def login_code():
     user_id, email = person["user_id"], person["email"]
     lost_phone = 'recovery_code' in request.form
 
-    def check():
-        if not lost_phone:
-            return store.use_code(user_id, request.form.get('code', ''))
-        left = store.use_recovery_code(user_id, request.form['recovery_code'])
-        if left is None:
-            return False
-        send_recovery_code_used_email(email, left)
-        return True
-
-    correct = check_code(user_id, email, check)
+    if lost_phone:
+        correct = check_code(user_id, email, lambda: use_recovery_code(user_id, email, request.form['recovery_code']))
+    else:
+        correct = check_code(user_id, email, lambda: store.use_code(user_id, request.form.get('code', '')))
     if correct:
         pending.end(session['pending'])
         return let_in(person, redirect(url_for('index')))
     if correct is None:
-        return render_template('login_code.html', lost_phone=lost_phone, error="Too many wrong codes. Please try again later."), 429
-    return render_template('login_code.html', lost_phone=lost_phone, error="This code is wrong or was already used.")
+        return render_template('login_code.html', lost_phone=lost_phone, error=TOO_MANY), 429
+    return render_template('login_code.html', lost_phone=lost_phone, error=WRONG_CODE)
+
+
+@app.route('/security')
+@signed_in
+def security():
+    return render_template('security.html', devices=devices.of(g.user_id), codes_left=store.recovery_codes_left(g.user_id),
+                           now=datetime.now(timezone.utc))
+
+
+@app.route('/security/sign_out', methods=['POST'])
+@signed_in
+def sign_out_device():
+    device_id = request.form.get('device', type=int)
+    if 'all_others' in request.form:
+        devices.sign_out_others(g.user_id, g.device_id)
+    elif device_id:
+        devices.sign_out(g.user_id, device_id)
+    return redirect(url_for('security'))
+
+
+def prove(title, text):
+    """Asks for the password and a code again: a browser left open must not be enough to take over the account.
+    Returns the account and None, or None and the page to show instead."""
+    def page(error=None, status=200):
+        return None, (render_template('prove.html', title=title, text=text, error=error), status)
+
+    if request.method == 'GET':
+        return page()
+    limit = dict(WRONG_PASSWORDS, key=str(g.user_id))
+    if limits.is_over(**limit):
+        return page("Too many wrong passwords. Try again in 15 minutes.", 429)
+    user = users.by_email(g.email)
+    # The password first, so that a typo in it doesn't use up the code
+    if not user or not check_password(request.form.get('password', ''), user["password_hash"]):
+        limits.hit(**limit)
+        return page("Wrong password")
+    code = request.form.get('proof', '')
+    if two_factor.looks_like_a_code(code):
+        correct = check_code(user["id"], user["email"], lambda: store.use_code(user["id"], code))
+    else:
+        correct = check_code(user["id"], user["email"], lambda: use_recovery_code(user["id"], user["email"], code))
+    if correct is None:
+        return page(TOO_MANY, 429)
+    return (user, None) if correct else page(WRONG_CODE)
+
+
+@app.route('/security/authenticator', methods=['GET', 'POST'])
+@signed_in
+def new_authenticator():
+    user, page = prove("New authenticator app", "For a new phone or another app. First show that it's you.")
+    if page:
+        return page
+    session['new_phone'] = pending.start(user["id"], user["password_hash"], two_factor.new_secret())
+    return redirect(url_for('connect_new_authenticator'))
+
+
+@app.route('/security/authenticator/new', methods=['GET', 'POST'])
+@signed_in
+def connect_new_authenticator():
+    person = session.get('new_phone') and pending.find(session['new_phone'])
+    if not person or person["user_id"] != g.user_id:
+        return redirect(url_for('new_authenticator'))
+    return connect_phone(person, replacing=True)
+
+
+@app.route('/security/recovery_codes', methods=['GET', 'POST'])
+@signed_in
+def new_recovery_codes():
+    user, page = prove("New recovery codes", "You get 10 new codes, and the earlier ones stop working. First show that it's you.")
+    if page:
+        return page
+    app.logger.info(f"{user['email']} -- new recovery codes")
+    return render_template('recovery_codes.html', codes=store.replace_recovery_codes(user["id"]))

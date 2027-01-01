@@ -159,6 +159,12 @@ footer a{display:flex;align-items:center;min-height:44px}
 .key,.codes{font-family:ui-monospace,Menlo,Consolas,monospace}
 .key{display:block;margin-top:6px;overflow-wrap:anywhere}
 .codes{margin:16px 0;padding-left:34px;font-size:14px;line-height:1.9}
+.devices{margin:0 0 14px}
+.devices li{display:flex;align-items:center;gap:12px;min-height:56px;padding:6px 0;border-top:1px solid var(--line)}
+.devices a{flex:1;font-weight:600}
+.auth .devices form{margin:0}
+.devices button{min-height:44px;font-weight:600;text-decoration:underline}
+.auth h2{margin:22px 0 8px}
 .other{margin-top:18px}
 .other summary{min-height:44px;display:flex;align-items:center;text-decoration:underline}
 .other form{margin-top:4px}

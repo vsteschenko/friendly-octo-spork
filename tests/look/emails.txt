@@ -37,3 +37,8 @@ To: me@vsteschenko.me
 From: Ledger <slava@vsteschenko.me>
 Subject: Your Ledger password was changed
 <html><body><p>Hi!</p><p>The password of your Ledger account was just changed.</p><p>If this wasn't you, open Ledger, set a new one with "Forgot password?" and reply to this email.</p></body></html>
+
+To: me@vsteschenko.me
+From: Slava <slava@vsteschenko.me>
+Subject: Your Ledger login was reset
+<html><body><p>Hi!</p><p>The phone and the recovery codes of your Ledger account were removed because you asked for it. At the next login you connect a phone again. Your entries and your password stay the same.</p><p>If you did not ask for this, reply to this email at once.</p></body></html>

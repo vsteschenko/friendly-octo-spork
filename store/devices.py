@@ -43,3 +43,20 @@ def remember(user_id, token, name, skip_code):
         # Their cookies are gone by now
         con.execute("DELETE FROM devices WHERE user_id = %s AND last_seen < %s", (user_id, now - REMEMBERED))
     return new_token, row["id"]
+
+
+def of(user_id):
+    with transaction() as con:
+        return con.execute("SELECT id, name, last_seen, code_until FROM devices WHERE user_id = %s AND last_seen >= %s ORDER BY last_seen DESC, id DESC",
+                           (user_id, datetime.now(timezone.utc) - REMEMBERED)).fetchall()
+
+
+def sign_out(user_id, device_id):
+    """Its session ends at once, and it needs a code again."""
+    with transaction() as con:
+        con.execute("DELETE FROM devices WHERE user_id = %s AND id = %s", (user_id, device_id))
+
+
+def sign_out_others(user_id, device_id):
+    with transaction() as con:
+        con.execute("DELETE FROM devices WHERE user_id = %s AND id != %s", (user_id, device_id))

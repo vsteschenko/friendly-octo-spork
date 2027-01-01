@@ -30,10 +30,11 @@ class AppTestCase(unittest.TestCase):
                   side_effect=lambda email, token, kind=kind: self.sent.append((kind, email, token)))
             for kind in ("verification", "reset_password", "delete_account")
         ] + [
-            patch(f"CRUD.{module}.send_{kind}_email",
+            patch(f"{module}.send_{kind}_email",
                   side_effect=lambda email, value=None, kind=kind: self.sent.append((kind, email, value)))
-            for module, kind in (("user", "account_exists"), ("user", "password_changed"), ("two_factor", "two_factor_on"),
-                                 ("two_factor", "recovery_code_used"), ("two_factor", "many_wrong_codes"))
+            for module, kind in (("CRUD.user", "account_exists"), ("CRUD.user", "password_changed"), ("CRUD.two_factor", "two_factor_on"),
+                                 ("CRUD.two_factor", "recovery_code_used"), ("CRUD.two_factor", "many_wrong_codes"),
+                                 ("reset_2fa", "two_factor_reset"))
         ] + [
             # A developer's .env may hold a real key, so an email that isn't captured above must not get out
             patch("emails._post", side_effect=AssertionError("A test tried to send a real email"))]

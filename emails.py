@@ -106,6 +106,14 @@ def send_many_wrong_codes_email(email):
           "Wrong codes")
 
 
+def send_two_factor_reset_email(email):
+    _send(email, "Your Ledger login was reset", "Slava",
+          '<p>Hi!</p><p>The phone and the recovery codes of your Ledger account were removed because you asked for it. '
+          'At the next login you connect a phone again. Your entries and your password stay the same.</p>'
+          '<p>If you did not ask for this, reply to this email at once.</p>',
+          "Two-factor reset")
+
+
 def send_password_changed_email(email):
     _send(email, "Your Ledger password was changed", "Ledger",
           '<p>Hi!</p><p>The password of your Ledger account was just changed.</p>'
