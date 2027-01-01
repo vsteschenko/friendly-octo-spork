@@ -1,8 +1,9 @@
+from functools import wraps
+
 from flask import g, request, render_template, redirect, url_for, session
 from app import app
 from emails import send_delete_account_email, send_reset_password_email, send_verification_email, send_account_exists_email
 from store import limits, sessions, users
-from tokens import password_fingerprint
 from utils.passwords import TooManyLogins, check_password, hash_password, is_old, password_problem
 from utils.utils import email_validator, get_client_ip
 
@@ -17,20 +18,30 @@ DUMMY_PASSWORD_HASH = hash_password("no such account")
 
 
 @app.before_request
-def drop_stale_sessions():
-    """Log out sessions whose account was deleted or whose password changed since login."""
-    if request.endpoint == 'static' or 'email' not in session:
+def who_is_asking():
+    g.user_id = g.email = None
+    if request.endpoint == 'static' or 'sid' not in session:
         return
-    user = users.by_email(session['email'])
-    if (user is None or session.get('pwv') != password_fingerprint(user["password_hash"])
-            or not sessions.is_active(session.get('sid'), user["id"])):
-        session.clear()
-        if request.accept_mimetypes.best == 'application/json':
-            return {'error': 'You were signed out to keep your data safe. Log in again to save this entry.'}, 401
-        # Send the user to log in again, instead of letting the request continue
-        # without a session (a form POST would fail with "CSRF token missing").
-        return redirect(url_for('login'))
-    g.user_id = user["id"]
+    found = sessions.find(session['sid'])
+    if found:
+        g.user_id, g.email = found["user_id"], found["email"]
+    else:
+        del session['sid']
+
+
+def ask_to_sign_in():
+    if request.accept_mimetypes.best == 'application/json':
+        return {'error': 'You were signed out to keep your data safe. Log in again to save this entry.'}, 401
+    return redirect(url_for('login'))
+
+
+def signed_in(view):
+    """For every page that shows or changes someone's data. tests/test_addresses.py finds pages without it."""
+    @wraps(view)
+    def checked(*args, **kwargs):
+        return view(*args, **kwargs) if g.user_id else ask_to_sign_in()
+    return checked
+
 
 @app.route('/signup', methods=['GET', 'POST'])
 def signup():
@@ -125,15 +136,18 @@ def login():
             limits.record_login(email, ip, success=False)
             return render_template('login.html', error="Invalid email or password")
 
+        # None if the password was changed since it was checked
+        token = user["is_verified"] and sessions.start(user["id"], user["password_hash"])
+        if token is None:
+            return render_template('login.html', error="Invalid email or password")
+
         if not user["is_verified"]:
             app.logger.warning(f'Failed login attempt - Email not verified. Email: {email}')
             limits.record_login(email, ip, success=False)
             return render_template('login.html', error="Please verify your email")
         
         session.clear()
-        session['email'] = email
-        session['pwv'] = password_fingerprint(user["password_hash"])
-        session['sid'] = sessions.start(user["id"])
+        session['sid'] = token
 
         limits.record_login(email, ip, success=True)
 
@@ -144,11 +158,10 @@ def login():
 
 @app.route('/logout')
 def logout():
-    email = session.get('email')
-    sessions.end(session.get('sid'))
+    if g.user_id:
+        sessions.end(session['sid'])
+        app.logger.info(f'{g.email} -- logged out')
     session.clear()
-    if email:
-        app.logger.info(f'{email} -- logged out')
     return redirect(url_for('login'))
 
 
@@ -178,11 +191,9 @@ def verify():
     return render_template("verification_email.html", message="Email verified successfully! You can now log in.")
 
 @app.route('/change_password', methods=['GET', 'POST'])
+@signed_in
 def change_password():
-    if 'email' not in session:
-        return redirect(url_for('login'))
-
-    email = session['email']
+    email = g.email
     user = users.by_email(email)
     if not user:
         return redirect(url_for('login'))
@@ -209,10 +220,13 @@ def change_password():
             return render_template("change_password.html", error=error)
 
         new_hash = hash_password(new_password)
-        users.set_password(user["id"], new_hash)
-        # Keep this browser logged in; every other session is logged out.
-        session['pwv'] = password_fingerprint(new_hash)
-        sessions.end_others(user["id"], session.get('sid'))
+        if not users.set_password(user["id"], user["password_hash"], new_hash):  # changed meanwhile
+            return render_template('change_password.html', error="Current password is incorrect")
+        # That ended every session. This browser stays signed in with a new one.
+        session['sid'] = sessions.start(user["id"], new_hash)
+        if session['sid'] is None:
+            del session['sid']
+            return redirect(url_for('login'))
 
         app.logger.info(f"{email} -- changed password")
         return render_template('change_password.html', success="Password changed successfully")
@@ -220,7 +234,7 @@ def change_password():
 
 @app.route('/forgot_password', methods=['GET', 'POST'])
 def forgot_password():
-    if "email" in session:
+    if g.user_id:
         return redirect(url_for("index"))
 
     if request.method == 'POST':
@@ -284,19 +298,18 @@ def delete_account():
         email = users.delete_account(request.form.get('token'))
         if not email:
             return "Invalid or expired token", 400
-        if session.get('email') == email:
-            session.pop('email')
+        if g.email == email:
+            session.clear()
         app.logger.info(f"Account deleted successfully for {email}")
         return render_template('delete_account.html', success="Your account has been permanently deleted.")
 
-    if 'email' not in session:
-        return redirect(url_for('login'))
+    if not g.user_id:
+        return ask_to_sign_in()
 
     if request.method == 'POST':
         email = request.form.get('email', '').lower()
-        session_email = session['email'].lower()
-        
-        if email != session_email:
+
+        if email != g.email:
             return render_template('delete_account.html', error="Email doesn't match your account")
         
         if not email_validator(email):
